@@ -133,6 +133,24 @@ async function main() {
       );
     }
 
+    const tRootCfg = join(root, "t-root-cfg");
+    mkdirSync(tRootCfg, { recursive: true });
+    writeFileSync(
+      join(tRootCfg, "promptfooconfig.yaml"),
+      "prompts: [file://prompt.txt]\nproviders: [openai:gpt-4o-mini]\ntests: [{ vars: { q: hi } }]\n",
+    );
+    const rRootCfg = await run(tRootCfg, join(root, "o-root-cfg"));
+    if (!rRootCfg.summary.evalSignalsPresent) {
+      throw new Error(
+        `root promptfooconfig.yaml must keep EVL-M2 in-scope: ${JSON.stringify(rRootCfg.summary)}`,
+      );
+    }
+    if (rRootCfg.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `root promptfooconfig.yaml must not be N/A: ${JSON.stringify(rRootCfg.summary)}`,
+      );
+    }
+
     console.log("eval-release-gates smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

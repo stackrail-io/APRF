@@ -65,7 +65,10 @@ function isEvalCiWorkflow(path: string, text: string): boolean {
   }
   if (EVAL_WORKFLOW_TOKEN_RE.test(path)) return true;
   const nameLine = /^name:\s*(.+)$/m.exec(text);
-  if (nameLine && EVAL_WORKFLOW_TOKEN_RE.test(`/${nameLine[1].trim()}/`)) {
+  if (
+    nameLine &&
+    /\b(eval|evals|promptfoo|redteam)\b/i.test(nameLine[1].trim())
+  ) {
     return true;
   }
   return CI_TRIGGER_RE.test(text);

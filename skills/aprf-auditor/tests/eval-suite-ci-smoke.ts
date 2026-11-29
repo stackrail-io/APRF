@@ -160,6 +160,19 @@ async function main() {
       );
     }
 
+    const tNamed = join(root, "t-named");
+    mkdirSync(join(tNamed, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tNamed, ".github", "workflows", "ci.yml"),
+      "name: Offline eval suite\non:\n  pull_request:\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm run verify-ai\n",
+    );
+    const rNamed = await run(tNamed, join(root, "o-named"));
+    if (!rNamed.signals.ciTriggers.found) {
+      throw new Error(
+        `workflow name "Offline eval suite" must count as eval CI: ${JSON.stringify(rNamed.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

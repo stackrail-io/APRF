@@ -260,6 +260,26 @@ function fullPemBody(text: string, index: number): boolean {
   );
 }
 
+/** True when `lead` is still inside an unclosed `new RegExp(` argument. */
+function insideUnclosedNewRegExpArg(lead: string): boolean {
+  const open = /new\s+RegExp\s*\(/gi;
+  let lastOpen = -1;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(lead))) {
+    lastOpen = m.index + m[0].length;
+  }
+  if (lastOpen < 0) return false;
+  let depth = 1;
+  for (const ch of lead.slice(lastOpen)) {
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return false;
+    }
+  }
+  return true;
+}
+
 function skipHeuristicHit(
   path: string,
   text: string,
@@ -301,7 +321,7 @@ function skipHeuristicHit(
     /re\.(compile|search|match|findall|fullmatch)\s*\(\s*[rRfF]?['"]?$/.test(
       lead.trimEnd(),
     ) ||
-    /new\s+RegExp\s*\(/.test(lead)
+    insideUnclosedNewRegExpArg(lead)
   ) {
     return true;
   }

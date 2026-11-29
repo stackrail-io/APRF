@@ -39,6 +39,12 @@ const IMPORT_MAX_AGE_DAYS = 90;
 const EVAL_PATH_RE =
   /(^|[/\\._-])(eval|evals|promptfoo|redteam|gates?|thresholds?)([/\\._-]|$)/i;
 
+function isEvalConfigFile(path: string): boolean {
+  return /(^|[/\\])(promptfooconfig|promptfoo\.config|evalconfig)(\.[^/\\]+)?$/i.test(
+    path,
+  );
+}
+
 const THRESHOLD_RE =
   /\b(threshold|min[_-]?score|pass[_-]?rate|quality[\s_-]*(metric|gate|threshold)|safety[\s_-]*(metric|gate|threshold)|numeric[\s_-]*threshold)\b/i;
 
@@ -122,6 +128,7 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         EVAL_PATH_RE.test(path) ||
+        isEvalConfigFile(path) ||
         /\b(promptfoo|redteam|eval[\s_-]*suite|npx promptfoo)\b/i.test(text),
       5,
     ).length > 0

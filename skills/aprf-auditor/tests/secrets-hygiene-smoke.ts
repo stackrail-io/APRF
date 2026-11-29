@@ -431,6 +431,19 @@ jobs:
       );
     }
 
+    const tRegexp = join(root, "t-regexp");
+    mkdirSync(join(tRegexp, "src"), { recursive: true });
+    writeFileSync(
+      join(tRegexp, "src", "config.ts"),
+      `const label = new RegExp("^label$");\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rRegexp = await run(tRegexp, join(root, "o-regexp"));
+    if (rRegexp.summary.statusHint !== "fail") {
+      throw new Error(
+        `closed RegExp constructor must not hide following credential: ${JSON.stringify(rRegexp.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });
