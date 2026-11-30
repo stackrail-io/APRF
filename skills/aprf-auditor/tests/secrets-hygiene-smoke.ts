@@ -349,6 +349,162 @@ jobs:
       );
     }
 
+    const tFp = join(root, "t-fp");
+    mkdirSync(join(tFp, "src"), { recursive: true });
+    mkdirSync(join(tFp, "litellm"), { recursive: true });
+    mkdirSync(join(tFp, "_next", "static", "chunks"), { recursive: true });
+    const fakeSk = `sk-${"a".repeat(24)}`;
+    writeFileSync(
+      join(tFp, "src", "docs.py"),
+      `"""Example usage\n${fakeSk}\n"""\n# ${fakeSk}\napi_key = "xxxxxxxxxxxxxxxxxxxxxxxxxx"\n`,
+    );
+    writeFileSync(
+      join(tFp, "src", "algolia.ts"),
+      `export const ALGOLIA_SEARCH_ONLY_KEY = "algoliaSearchOnlyKeyValue12345";\n`,
+    );
+    writeFileSync(
+      join(tFp, "src", "pem_header.py"),
+      `print("-----BEGIN PRIVATE KEY-----")\n`,
+    );
+    writeFileSync(
+      join(tFp, "litellm", "key_management_endpoints.py"),
+      `def create_key():\n    """Example\n    ${fakeSk}\n    """\n    return True\n`,
+    );
+    mkdirSync(join(tFp, "testdata"), { recursive: true });
+    writeFileSync(
+      join(tFp, "testdata", "sample_key.py"),
+      `OPENAI_KEY = "${fakeSk}"\n`,
+    );
+    writeFileSync(
+      join(tFp, "_next", "static", "chunks", "main.js"),
+      `const k="${["AKIA", "JTESTKEYNOTREAL0"].join("")}";\n`,
+    );
+    const rFp = await run(tFp, join(root, "o-fp"));
+    if (rFp.summary.statusHint === "fail") {
+      throw new Error(
+        `benchmark-style placeholders must not FAIL: ${JSON.stringify(rFp.summary)} ${JSON.stringify(rFp.embeddedFindings)}`,
+      );
+    }
+    if ((rFp.summary.embeddedInPromptsOrFixtures ?? 0) < 1) {
+      throw new Error(
+        `testdata/fixture heuristic hits must stay visible: ${JSON.stringify(rFp.summary)}`,
+      );
+    }
+
+    const tExampleProp = join(root, "t-example-prop");
+    mkdirSync(join(tExampleProp, "src"), { recursive: true });
+    writeFileSync(
+      join(tExampleProp, "src", "config.ts"),
+      `export const config = { label: "Example", key: "${fakeSk}" };\n`,
+    );
+    const rExampleProp = await run(tExampleProp, join(root, "o-example-prop"));
+    if (rExampleProp.summary.statusHint !== "fail") {
+      throw new Error(
+        `unrelated Example property must not hide credential: ${JSON.stringify(rExampleProp.summary)}`,
+      );
+    }
+
+    const tPlaceholderComment = join(root, "t-ph-comment");
+    mkdirSync(join(tPlaceholderComment, "src"), { recursive: true });
+    writeFileSync(
+      join(tPlaceholderComment, "src", "config.ts"),
+      `// placeholder for an optional setting\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rPlaceholderComment = await run(
+      tPlaceholderComment,
+      join(root, "o-ph-comment"),
+    );
+    if (rPlaceholderComment.summary.statusHint !== "fail") {
+      throw new Error(
+        `neighboring placeholder comment must not hide credential: ${JSON.stringify(rPlaceholderComment.summary)}`,
+      );
+    }
+
+    const tParser = join(root, "t-parser");
+    mkdirSync(join(tParser, "src", "parser"), { recursive: true });
+    writeFileSync(
+      join(tParser, "src", "parser", "config.ts"),
+      `export const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rParser = await run(tParser, join(root, "o-parser"));
+    if (rParser.summary.statusHint !== "fail") {
+      throw new Error(
+        `production src/parser credential must FAIL: ${JSON.stringify(rParser.summary)}`,
+      );
+    }
+
+    const tSpread = join(root, "t-spread");
+    mkdirSync(join(tSpread, "src"), { recursive: true });
+    writeFileSync(
+      join(tSpread, "src", "config.ts"),
+      `const config = { ...defaults, apiKey: "${fakeSk}" };\n`,
+    );
+    const rSpread = await run(tSpread, join(root, "o-spread"));
+    if (rSpread.summary.statusHint !== "fail") {
+      throw new Error(
+        `spread-syntax neighbor must not hide credential: ${JSON.stringify(rSpread.summary)}`,
+      );
+    }
+
+    const tWeak = join(root, "t-weak");
+    mkdirSync(join(tWeak, "src"), { recursive: true });
+    const weakLines = Array.from(
+      { length: 50 },
+      (_, i) =>
+        `const api_key = "abcdefghijklmnopqrstuvwxyz${String(i).padStart(2, "0")}";`,
+    ).join("\n");
+    writeFileSync(join(tWeak, "src", "a-config.ts"), `${weakLines}\n`);
+    writeFileSync(
+      join(tWeak, "src", "z-secret.ts"),
+      `export const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rWeak = await run(tWeak, join(root, "o-weak"));
+    if (rWeak.summary.statusHint !== "fail") {
+      throw new Error(
+        `weak quota must not hide later production credential: ${JSON.stringify(rWeak.summary)} ${JSON.stringify(rWeak.embeddedFindings)}`,
+      );
+    }
+
+    const tRegexp = join(root, "t-regexp");
+    mkdirSync(join(tRegexp, "src"), { recursive: true });
+    writeFileSync(
+      join(tRegexp, "src", "config.ts"),
+      `const label = new RegExp("^label$");\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rRegexp = await run(tRegexp, join(root, "o-regexp"));
+    if (rRegexp.summary.statusHint !== "fail") {
+      throw new Error(
+        `closed RegExp constructor must not hide following credential: ${JSON.stringify(rRegexp.summary)}`,
+      );
+    }
+
+    const tRegexpLit = join(root, "t-regexp-lit");
+    mkdirSync(join(tRegexpLit, "src"), { recursive: true });
+    writeFileSync(
+      join(tRegexpLit, "src", "config.ts"),
+      `const label = new RegExp(/"/);\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rRegexpLit = await run(tRegexpLit, join(root, "o-regexp-lit"));
+    if (rRegexpLit.summary.statusHint !== "fail") {
+      throw new Error(
+        `RegExp(/"/) must not hide following credential: ${JSON.stringify(rRegexpLit.summary)}`,
+      );
+    }
+
+    const tRegexpStr = join(root, "t-regexp-str");
+    mkdirSync(join(tRegexpStr, "src"), { recursive: true });
+    const fakeAkia = ["AKIA", "JTESTKEYNOTREAL0"].join("");
+    writeFileSync(
+      join(tRegexpStr, "src", "parser.ts"),
+      `const re = new RegExp("\\\\)|${fakeAkia}");\n`,
+    );
+    const rRegexpStr = await run(tRegexpStr, join(root, "o-regexp-str"));
+    if (rRegexpStr.summary.statusHint === "fail") {
+      throw new Error(
+        `escaped ) in RegExp string must not FAIL as production: ${JSON.stringify(rRegexpStr.summary)} ${JSON.stringify(rRegexpStr.embeddedFindings)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });
