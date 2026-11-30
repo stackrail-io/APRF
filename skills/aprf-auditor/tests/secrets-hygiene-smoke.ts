@@ -444,6 +444,20 @@ jobs:
       );
     }
 
+    const tRegexpStr = join(root, "t-regexp-str");
+    mkdirSync(join(tRegexpStr, "src"), { recursive: true });
+    const fakeAkia = ["AKIA", "JTESTKEYNOTREAL0"].join("");
+    writeFileSync(
+      join(tRegexpStr, "src", "parser.ts"),
+      `const re = new RegExp("\\\\)|${fakeAkia}");\n`,
+    );
+    const rRegexpStr = await run(tRegexpStr, join(root, "o-regexp-str"));
+    if (rRegexpStr.summary.statusHint === "fail") {
+      throw new Error(
+        `escaped ) in RegExp string must not FAIL as production: ${JSON.stringify(rRegexpStr.summary)} ${JSON.stringify(rRegexpStr.embeddedFindings)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

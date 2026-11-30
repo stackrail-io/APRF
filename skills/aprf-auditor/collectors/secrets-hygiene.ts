@@ -270,9 +270,17 @@ function insideUnclosedNewRegExpArg(lead: string): boolean {
   }
   if (lastOpen < 0) return false;
   let depth = 1;
-  for (const ch of lead.slice(lastOpen)) {
-    if (ch === "(") depth += 1;
-    else if (ch === ")") {
+  let quote: string | null = null;
+  for (let i = lastOpen; i < lead.length; i += 1) {
+    const ch = lead[i];
+    if (quote !== null) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")") {
       depth -= 1;
       if (depth === 0) return false;
     }
