@@ -21,6 +21,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import { measuredAtFresh, parseMeasuredAt } from "./lib/import-attest.ts";
 
@@ -84,7 +85,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -338,7 +339,7 @@ export function buildA2aPeerAuthReport(opts: {
 export const a2aPeerAuthCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 4000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const handoffRefs = collectRefs(
       ctx.targetPath,

@@ -23,6 +23,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +94,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".pdf", ".csv"],
   });
   for (const f of files) {
@@ -289,7 +290,7 @@ export function buildAiExplainabilityMatrixReport(opts: {
 export const aiExplainabilityMatrixCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const matrixRefs = collectRefs(
       ctx.targetPath,

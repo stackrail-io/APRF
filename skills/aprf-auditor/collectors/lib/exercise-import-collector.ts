@@ -257,7 +257,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 2000),
+    maxFiles,
     extensions: [".py", ".ts", ".js", ".tsx", ".yml", ".yaml", ".json", ".md"],
   });
   for (const f of files) {
@@ -276,7 +276,7 @@ export function exerciseImportCollector(spec: ExerciseImportSpec): Collector {
   return {
     id: spec.pluginId,
     async collect(ctx: CollectorContext): Promise<CollectorResult> {
-      const refs = collectRefs(ctx.targetPath, ctx.maxFiles ?? 4000, spec);
+      const refs = collectRefs(ctx.targetPath, ctx.maxFiles, spec);
       const imported = loadImported(ctx, spec);
       const notes: string[] = [];
       const repoFound = refs.length > 0;

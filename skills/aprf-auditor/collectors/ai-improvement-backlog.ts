@@ -16,6 +16,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -78,7 +79,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".yml", ".yaml", ".json", ".md", ".txt", ".csv"],
   })) {
     const r = rel(targetPath, f);
@@ -238,7 +239,7 @@ export function buildAiImprovementBacklogReport(opts: {
 export const aiImprovementBacklogCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const contextSignals =
       collectRefs(
         ctx.targetPath,

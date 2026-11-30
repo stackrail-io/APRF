@@ -23,6 +23,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
 } from "./lib/fs.ts";
 import {
@@ -98,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -326,7 +327,7 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
 export const aiCanaryProgressiveDeliveryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiChangeSignals = detectAiChangeSignals(ctx.targetPath, maxFiles);
 
     const canaryRefs = collectRefs(

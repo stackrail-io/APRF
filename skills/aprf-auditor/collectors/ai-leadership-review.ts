@@ -17,6 +17,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
 } from "./lib/fs.ts";
 import {
@@ -88,7 +89,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   })) {
     const r = rel(targetPath, f);
@@ -245,7 +246,7 @@ export function buildAiLeadershipReviewReport(opts: {
 export const aiLeadershipReviewCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const contextSignals =
       collectRefs(
         ctx.targetPath,

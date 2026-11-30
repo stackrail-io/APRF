@@ -12,7 +12,7 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact } from "./lib/fs.ts";
+import { ensureDir, listImportFiles, readText, redact, walkCap } from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -261,7 +261,7 @@ export function buildAiDeployPolicyEnforcementReport(opts: {
 export const aiDeployPolicyEnforcementCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const admissionRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
