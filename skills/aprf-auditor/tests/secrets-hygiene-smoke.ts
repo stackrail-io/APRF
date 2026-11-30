@@ -385,6 +385,40 @@ jobs:
         `benchmark-style placeholders must not FAIL: ${JSON.stringify(rFp.summary)} ${JSON.stringify(rFp.embeddedFindings)}`,
       );
     }
+    if ((rFp.summary.embeddedInPromptsOrFixtures ?? 0) < 1) {
+      throw new Error(
+        `testdata/fixture heuristic hits must stay visible: ${JSON.stringify(rFp.summary)}`,
+      );
+    }
+
+    const tExampleProp = join(root, "t-example-prop");
+    mkdirSync(join(tExampleProp, "src"), { recursive: true });
+    writeFileSync(
+      join(tExampleProp, "src", "config.ts"),
+      `export const config = { label: "Example", key: "${fakeSk}" };\n`,
+    );
+    const rExampleProp = await run(tExampleProp, join(root, "o-example-prop"));
+    if (rExampleProp.summary.statusHint !== "fail") {
+      throw new Error(
+        `unrelated Example property must not hide credential: ${JSON.stringify(rExampleProp.summary)}`,
+      );
+    }
+
+    const tPlaceholderComment = join(root, "t-ph-comment");
+    mkdirSync(join(tPlaceholderComment, "src"), { recursive: true });
+    writeFileSync(
+      join(tPlaceholderComment, "src", "config.ts"),
+      `// placeholder for an optional setting\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rPlaceholderComment = await run(
+      tPlaceholderComment,
+      join(root, "o-ph-comment"),
+    );
+    if (rPlaceholderComment.summary.statusHint !== "fail") {
+      throw new Error(
+        `neighboring placeholder comment must not hide credential: ${JSON.stringify(rPlaceholderComment.summary)}`,
+      );
+    }
 
     const tParser = join(root, "t-parser");
     mkdirSync(join(tParser, "src", "parser"), { recursive: true });

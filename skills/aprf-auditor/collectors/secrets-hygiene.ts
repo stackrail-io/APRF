@@ -335,9 +335,6 @@ function skipHeuristicHit(
   ) {
     return true;
   }
-  if (/(^|[^A-Za-z])Example\b/.test(line)) {
-    return true;
-  }
   const docLead = text.slice(Math.max(0, index - 400), index);
   for (const q of ['"""', "'''"] as const) {
     const open = docLead.lastIndexOf(q);
@@ -361,7 +358,7 @@ function skipHeuristicHit(
   ) {
     return true;
   }
-  if (/(testdata|fixtures?|_next)([/\\]|$)/i.test(path)) {
+  if (/(^|[/\\])_next([/\\]|$)/i.test(path)) {
     return true;
   }
   if (
@@ -375,9 +372,7 @@ function skipHeuristicHit(
     /your[_-]|changeme|placeholder|<[^>]*>|xxx+|not[_-]?a[_-]?real|dummy|sk-your/i;
   if (
     HIGH_CONFIDENCE_IDS.has(id) &&
-    (/\.\.\./.test(matched) ||
-      placeholder.test(matched) ||
-      placeholder.test(lead + trail))
+    (/\.\.\./.test(matched) || placeholder.test(matched))
   ) {
     return true;
   }
