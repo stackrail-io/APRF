@@ -116,7 +116,7 @@ function detectAiChangeSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_CHANGE_RE.test(path) || AI_CHANGE_RE.test(text),
       5,
     ).length > 0

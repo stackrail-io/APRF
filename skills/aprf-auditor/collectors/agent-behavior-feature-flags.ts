@@ -115,7 +115,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_RE.test(path) ||
         /\b(agent[\s_-]*charter|autonomous[\s_-]*agent|tool[\s_-]*calling)\b/i.test(

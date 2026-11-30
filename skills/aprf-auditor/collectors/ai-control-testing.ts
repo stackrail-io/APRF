@@ -355,7 +355,7 @@ export const aiControlTestingCollector: Collector = {
     const complianceSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
       ).length > 0;

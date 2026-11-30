@@ -116,7 +116,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(

@@ -434,7 +434,7 @@ function detectScopeSignals(
   let framework = false;
   let productionRuntime = false;
   const files = walkFiles(targetPath, {
-    maxFiles: Math.min(maxFiles, 2000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {

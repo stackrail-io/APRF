@@ -394,7 +394,7 @@ export const aiIndependentAssessmentCollector: Collector = {
     const assessmentContextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) =>
           PATH_RE.test(path) ||
           PATH_RE.test(text) ||

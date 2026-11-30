@@ -56,7 +56,7 @@ export function detectApprovalSignals(
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_OR_APPROVAL_PATH_RE.test(path) ||
         /\b(human.?approval|approval.?gate|requireApproval|hitl|dual.?control|four.?eyes)\b/i.test(

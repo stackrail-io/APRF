@@ -258,7 +258,7 @@ export const aiOrgAprfSamplingCollector: Collector = {
     const contextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (p, t) => PATH_RE.test(p) || PATH_RE.test(t),
         5,
       ).length > 0;

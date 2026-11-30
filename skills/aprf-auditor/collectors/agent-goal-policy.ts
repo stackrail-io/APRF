@@ -109,7 +109,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_PATH_RE.test(path) ||
         /\b(AgentExecutor|langgraph|CrewAI|AutoGen|create_react_agent|multi-?agent)\b/i.test(

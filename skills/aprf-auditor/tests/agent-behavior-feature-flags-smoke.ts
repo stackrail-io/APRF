@@ -106,6 +106,40 @@ async function main() {
       throw new Error(`fail expected: ${JSON.stringify(r3.summary)}`);
     }
 
+    const t4 = join(root, "t4");
+    mkdirSync(join(t4, "pad"), { recursive: true });
+    mkdirSync(join(t4, "z"), { recursive: true });
+    for (let i = 0; i < 2500; i++) {
+      writeFileSync(join(t4, "pad", `f${String(i).padStart(4, "0")}.ts`), "x\n");
+    }
+    writeFileSync(join(t4, "z", "agent.ts"), "const kind = 'autonomous agent';\n");
+    const r4 = await agentBehaviorFeatureFlagsCollector.collect({
+      targetPath: t4,
+      outputDir: join(root, "o4"),
+      assessedAt: new Date(),
+      gitCommit: undefined,
+      live: false,
+      maxFiles: 6000,
+    } as CollectorContext).then(() =>
+      JSON.parse(
+        readFileSync(
+          join(
+            root,
+            "o4",
+            "imports",
+            "agent-behavior-feature-flags",
+            "agent-behavior-feature-flags-report.json",
+          ),
+          "utf8",
+        ),
+      ) as AgentBehaviorFeatureFlagsReport,
+    );
+    if (r4.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `agent signal beyond 2000 files must not N/A: ${JSON.stringify(r4.summary)}`,
+      );
+    }
+
     console.log("agent-behavior-feature-flags smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

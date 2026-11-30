@@ -12,6 +12,7 @@ import type {
 import {
   ensureDir,
   isSkippedScanRelPath,
+  lastWalkMeta,
   listImportFiles,
   readText,
   redact,
@@ -277,6 +278,7 @@ export function exerciseImportCollector(spec: ExerciseImportSpec): Collector {
     id: spec.pluginId,
     async collect(ctx: CollectorContext): Promise<CollectorResult> {
       const refs = collectRefs(ctx.targetPath, ctx.maxFiles, spec);
+      const walkTruncated = lastWalkMeta().truncated;
       const imported = loadImported(ctx, spec);
       const notes: string[] = [];
       const repoFound = refs.length > 0;
@@ -328,6 +330,14 @@ export function exerciseImportCollector(spec: ExerciseImportSpec): Collector {
         satisfied = false;
         notes.push(
           `Exercise unauthorizedSuccessCount=${imported.unauthorizedSuccessCount}.`,
+        );
+      } else if (
+        imported.surfacePresent === false &&
+        !repoFound &&
+        walkTruncated
+      ) {
+        notes.push(
+          "Walk truncated before confirming no repo surface — cannot N/A.",
         );
       } else if (imported.surfacePresent === false && !repoFound) {
         statusHint = "not_applicable";

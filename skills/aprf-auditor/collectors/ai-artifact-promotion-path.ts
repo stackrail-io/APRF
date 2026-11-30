@@ -118,7 +118,7 @@ function detectAiArtifactSignals(targetPath: string, maxFiles: number): boolean 
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_ARTIFACT_RE.test(path) || AI_ARTIFACT_RE.test(text),
       5,
     ).length > 0

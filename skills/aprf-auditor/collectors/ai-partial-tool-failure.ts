@@ -127,7 +127,7 @@ function detectToolAgentSignals(
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         TOOL_AGENT_RE.test(path) ||
         /\b(tool_calls|function_call|ToolMessage|execute_tool)\b/i.test(text),
