@@ -269,10 +269,38 @@ function insideUnclosedNewRegExpArg(lead: string): boolean {
     lastOpen = m.index + m[0].length;
   }
   if (lastOpen < 0) return false;
+  let i = lastOpen;
+  while (i < lead.length && /\s/.test(lead[i]!)) i += 1;
+  if (lead[i] === "/") {
+    i += 1;
+    let inClass = false;
+    while (i < lead.length) {
+      const ch = lead[i]!;
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      if (inClass) {
+        if (ch === "]") inClass = false;
+        i += 1;
+        continue;
+      }
+      if (ch === "[") {
+        inClass = true;
+        i += 1;
+        continue;
+      }
+      if (ch === "/") {
+        i += 1;
+        break;
+      }
+      i += 1;
+    }
+  }
   let depth = 1;
   let quote: string | null = null;
-  for (let i = lastOpen; i < lead.length; i += 1) {
-    const ch = lead[i];
+  for (; i < lead.length; i += 1) {
+    const ch = lead[i]!;
     if (quote !== null) {
       if (ch === "\\") i += 1;
       else if (ch === quote) quote = null;

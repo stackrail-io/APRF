@@ -444,6 +444,19 @@ jobs:
       );
     }
 
+    const tRegexpLit = join(root, "t-regexp-lit");
+    mkdirSync(join(tRegexpLit, "src"), { recursive: true });
+    writeFileSync(
+      join(tRegexpLit, "src", "config.ts"),
+      `const label = new RegExp(/"/);\nexport const OPENAI_KEY = "${fakeSk}";\n`,
+    );
+    const rRegexpLit = await run(tRegexpLit, join(root, "o-regexp-lit"));
+    if (rRegexpLit.summary.statusHint !== "fail") {
+      throw new Error(
+        `RegExp(/"/) must not hide following credential: ${JSON.stringify(rRegexpLit.summary)}`,
+      );
+    }
+
     const tRegexpStr = join(root, "t-regexp-str");
     mkdirSync(join(tRegexpStr, "src"), { recursive: true });
     const fakeAkia = ["AKIA", "JTESTKEYNOTREAL0"].join("");
