@@ -24,6 +24,7 @@ import {
   rel,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -105,7 +106,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -418,7 +419,7 @@ export function buildIdentityPropagationReport(opts: {
 export const identityPropagationCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const designRefs = collectRefs(
       ctx.targetPath,

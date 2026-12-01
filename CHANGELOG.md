@@ -22,6 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versioning is Se
 - Eval-CI, traces, agent-loop, and injection-policy matching ignore generic PR workflows, bare `openai`/`anthropic`/`mcp`, `has_permission`, and credential-injection tests.
 - HTTP auth probe no longer seeds builtin AI prefixes when no OpenAPI/FastAPI routes were found.
 - First batch of collectors honor the CLI `--max-files` walk cap (no per-collector 4000/5000/8000 floors). Applicability/signal scans in that batch no longer clamp to 2000 files. N/A from a missing surface requires a complete walk (truncated scans stay not demonstrated).
+- Remaining collectors honor the CLI `--max-files` walk cap (no per-collector 4000/5000/6000/8000 floors or 2000-file applicability clamps).
 - RFC-0015 collectors: no synthetic `agent-N` inventory rows; exercise PASS requires listed `cases`/`results`/`samples` (numeric `caseCount` is not a pack); capability-graph confused-deputy only when an MCP hop is followed later by data/API; Agents-lens repo heuristics narrowed; inventory history records the current digest on every write.
 - RFC-0015 follow-up: deny vs sample case semantics; fresh-file case counting; graph import shape checks; TOL-M6 no longer PASSes on graph-proven absence.
 - Engine `evaluateRules({ runDetectors: true })` no longer AND-fails on `manual-attest` (attestation fallback is skipped when scoring real detectors), so hybrids can PASS.

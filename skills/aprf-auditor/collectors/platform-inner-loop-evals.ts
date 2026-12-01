@@ -20,6 +20,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -91,7 +92,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -106,7 +107,7 @@ function collectRefs(
     ],
   });
   const named = walkFiles(targetPath, {
-    maxFiles: Math.min(maxFiles, 2000),
+    maxFiles,
   }).filter((f) => {
     const r = rel(targetPath, f);
     return /Makefile|makefile|package\.json/i.test(r);
@@ -126,7 +127,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(promptfoo|ChatCompletion|openai|anthropic|bedrock|llm[\s_-]*eval)\b/i.test(
@@ -354,7 +355,7 @@ export function buildPlatformInnerLoopEvalsReport(opts: {
 export const platformInnerLoopEvalsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const inEvalContext = (path: string, text: string) =>

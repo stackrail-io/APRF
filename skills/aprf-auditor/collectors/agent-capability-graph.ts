@@ -18,6 +18,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 
@@ -59,7 +60,7 @@ const MAX_PATHS = 64;
 function scanRefs(targetPath: string, maxFiles: number, re: RegExp): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 2000),
+    maxFiles,
     extensions: [".py", ".ts", ".js", ".yml", ".yaml", ".json", ".md"],
   });
   for (const f of files) {
@@ -245,12 +246,12 @@ export const agentCapabilityGraphCollector: Collector = {
     const importNotes: string[] = [];
     const mcpRefs = scanRefs(
       ctx.targetPath,
-      ctx.maxFiles ?? 4000,
+      walkCap(ctx.maxFiles),
       /\bmcp[_-]?(server|config)\b/i,
     );
     const toolRefs = scanRefs(
       ctx.targetPath,
-      ctx.maxFiles ?? 4000,
+      walkCap(ctx.maxFiles),
       /\b(tool[_-]?handler|function_call)\b/i,
     );
     for (const f of listImportFiles(ctx.outputDir, PLUGIN_ID)) {

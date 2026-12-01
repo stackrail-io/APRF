@@ -23,6 +23,7 @@ import {
   rel,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -101,7 +102,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -118,7 +119,7 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         MODEL_PATH_RE.test(path) ||
         OPEN_WEIGHT_RE.test(path) ||
@@ -334,7 +335,7 @@ export function buildModelLicenseProvenanceReport(opts: {
 export const modelLicenseProvenanceCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const modelSignals = detectModelSignals(ctx.targetPath, maxFiles);
 
     const openWeightRefs = collectRefs(

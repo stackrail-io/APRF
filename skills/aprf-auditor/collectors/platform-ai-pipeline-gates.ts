@@ -21,6 +21,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -98,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -113,7 +114,7 @@ function collectRefs(
   });
   // Also scan extensionless CI files by name via walk without filter — include Makefile etc.
   const named = walkFiles(targetPath, {
-    maxFiles: Math.min(maxFiles, 2000),
+    maxFiles,
   }).filter((f) => PIPELINE_PATH_RE.test(rel(targetPath, f)));
 
   const all = [...new Set([...files, ...named])];
@@ -131,7 +132,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm|promptfoo)\b/i.test(
@@ -369,7 +370,7 @@ export function buildPlatformAiPipelineGatesReport(opts: {
 export const platformAiPipelineGatesCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const inPipelineContext = (path: string, text: string) =>
