@@ -20,6 +20,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -90,7 +93,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -234,6 +237,7 @@ export function buildAiDomainOwnershipReport(opts: {
   signals: AiDomainOwnershipReport["signals"];
   ownershipContextSignals: boolean;
   imported: AiDomainOwnershipReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDomainOwnershipReport {
   const notes: string[] = [];
   const ownershipSignalsPresent =
@@ -298,7 +302,10 @@ export function buildAiDomainOwnershipReport(opts: {
     !ownershipSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     orgR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -363,11 +370,11 @@ export function buildAiDomainOwnershipReport(opts: {
 export const aiDomainOwnershipCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const ownershipContextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
       ).length > 0;
@@ -411,6 +418,7 @@ export const aiDomainOwnershipCollector: Collector = {
       },
       ownershipContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -104,7 +107,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf", ".hcl", ".bicep"],
   });
   for (const f of files) {
@@ -198,6 +201,7 @@ export function buildAiIacCisPolicyReport(opts: {
   cisPolicyScanConfig: { found: boolean; refs: string[] };
   ciApplyOrPrWiring: { found: boolean; refs: string[] };
   imported: AiIacCisPolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIacCisPolicyReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -289,11 +293,16 @@ export function buildAiIacCisPolicyReport(opts: {
     opts.imported.productionAiInfrastructurePresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    infR3Satisfied = null;
-    notes.push(
-      "Imported productionAiInfrastructurePresent=false — INF-R3 NOT_APPLICABLE (organization manages no production AI infrastructure).",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    infR3Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiInfrastructurePresent=false — INF-R3 NOT_APPLICABLE (organization manages no production AI infrastructure).",
+      );
+    }
   } else if (
     opts.imported.productionAiInfrastructurePresent === false &&
     surfaceProvedForNaOverride
@@ -401,7 +410,7 @@ export function buildAiIacCisPolicyReport(opts: {
 export const aiIacCisPolicyCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const iacRefs = collectRefs(
       ctx.targetPath,
@@ -453,6 +462,7 @@ export const aiIacCisPolicyCollector: Collector = {
         cisPolicyScanConfig: { found: policyRefs.length > 0, refs: policyRefs },
         ciApplyOrPrWiring: { found: ciRefs.length > 0, refs: ciRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(iacRefs.length ||

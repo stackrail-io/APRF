@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -95,7 +98,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".pdf"],
   });
   for (const f of files) {
@@ -167,6 +170,7 @@ export function buildAiRagProvenanceReport(opts: {
   citation: { found: boolean; refs: string[] };
   eval: { found: boolean; refs: string[] };
   imported: AiRagProvenanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRagProvenanceReport {
   const notes: string[] = [];
   const provenanceSignalsPresent =
@@ -219,7 +223,10 @@ export function buildAiRagProvenanceReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!provenanceSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -290,7 +297,7 @@ export function buildAiRagProvenanceReport(opts: {
 export const aiRagProvenanceCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const ragRefs = collectRefs(
       ctx.targetPath,
@@ -325,6 +332,7 @@ export const aiRagProvenanceCollector: Collector = {
       citation: { found: citationRefs.length > 0, refs: citationRefs },
       eval: { found: evalRefs.length > 0, refs: evalRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -311,6 +311,47 @@ async function main() {
       throw new Error(`na expected with reason: ${JSON.stringify(r4.summary)}`);
     }
 
+    const tTrunc = join(root, "tTrunc");
+    mkdirSync(join(tTrunc, "src"), { recursive: true });
+    writeFileSync(join(tTrunc, "aaa.ts"), "const x = 1;\n");
+    writeFileSync(
+      join(tTrunc, "src", "tool_gateway.py"),
+      "def tool_gateway():\n  deny_unregistered_tool()\n",
+    );
+    const oTrunc = join(root, "oTrunc");
+    mkdirSync(join(oTrunc, "imports", "harness-integrity"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(oTrunc, "imports", "harness-integrity", "coverage.json"),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        toolOrMcpSideEffectsPresent: false,
+      }),
+    );
+    await harnessIntegrityCollector.collect({
+      targetPath: tTrunc,
+      outputDir: oTrunc,
+      assessedAt: ctxBase.assessedAt,
+      live: false,
+      maxFiles: 1,
+    } as CollectorContext);
+    const rTrunc = report(oTrunc, "harness-integrity");
+    if (rTrunc.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `truncated walk must not N/A: ${JSON.stringify(rTrunc.summary)}`,
+      );
+    }
+    if (
+      !String(rTrunc.notes ?? []).includes(
+        "Walk truncated before confirming no repo surface",
+      )
+    ) {
+      throw new Error(
+        `truncated walk should note incomplete scan: ${JSON.stringify(rTrunc)}`,
+      );
+    }
+
     const og = join(root, "og");
     mkdirSync(og);
     writeFileSync(

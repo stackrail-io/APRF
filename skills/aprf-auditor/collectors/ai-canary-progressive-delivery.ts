@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -98,7 +101,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -115,7 +118,7 @@ function detectAiChangeSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_CHANGE_RE.test(path) || AI_CHANGE_RE.test(text),
       5,
     ).length > 0
@@ -184,6 +187,7 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
   rollbackCriteria: { found: boolean; refs: string[] };
   aiChangeSignals: boolean;
   imported: AiCanaryProgressiveDeliveryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCanaryProgressiveDeliveryReport {
   const notes: string[] = [];
   const canarySignalsPresent =
@@ -253,7 +257,10 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
     !canarySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -326,7 +333,7 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
 export const aiCanaryProgressiveDeliveryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiChangeSignals = detectAiChangeSignals(ctx.targetPath, maxFiles);
 
     const canaryRefs = collectRefs(
@@ -358,6 +365,7 @@ export const aiCanaryProgressiveDeliveryCollector: Collector = {
       },
       aiChangeSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

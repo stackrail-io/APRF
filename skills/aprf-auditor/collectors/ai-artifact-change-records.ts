@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -94,7 +97,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -122,7 +125,7 @@ function detectAiArtifactSignals(targetPath: string, maxFiles: number): boolean 
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_ARTIFACT_RE.test(path) || AI_ARTIFACT_RE.test(text),
       5,
     ).length > 0
@@ -185,6 +188,7 @@ export function buildAiArtifactChangeRecordsReport(opts: {
   whoWhatWhen: { found: boolean; refs: string[] };
   aiArtifactSignals: boolean;
   imported: AiArtifactChangeRecordsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiArtifactChangeRecordsReport {
   const notes: string[] = [];
   const changeRecordSignalsPresent =
@@ -244,7 +248,10 @@ export function buildAiArtifactChangeRecordsReport(opts: {
     !changeRecordSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -309,7 +316,7 @@ export function buildAiArtifactChangeRecordsReport(opts: {
 export const aiArtifactChangeRecordsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiArtifactSignals = detectAiArtifactSignals(ctx.targetPath, maxFiles);
 
     const changeLogRefs = collectRefs(
@@ -342,6 +349,7 @@ export const aiArtifactChangeRecordsCollector: Collector = {
       },
       aiArtifactSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

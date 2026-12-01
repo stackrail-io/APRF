@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -97,7 +100,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -167,6 +170,7 @@ export function buildAiSloDashboardsReport(opts: {
   burnAlert: { found: boolean; refs: string[] };
   dashboard: { found: boolean; refs: string[] };
   imported: AiSloDashboardsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSloDashboardsReport {
   const notes: string[] = [];
   const sloSignalsPresent =
@@ -218,7 +222,10 @@ export function buildAiSloDashboardsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!sloSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -286,7 +293,7 @@ export function buildAiSloDashboardsReport(opts: {
 export const aiSloDashboardsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const slo = collectRefs(
       ctx.targetPath,
@@ -325,6 +332,7 @@ export const aiSloDashboardsCollector: Collector = {
       burnAlert: { found: burnAlert.length > 0, refs: burnAlert },
       dashboard: { found: dashboard.length > 0, refs: dashboard },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

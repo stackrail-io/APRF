@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -98,7 +101,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -184,6 +187,7 @@ export function buildAgentToolConnectivityReport(opts: {
   unauthorizedAccessProbe: { found: boolean; refs: string[] };
   agentToolRuntimes: { found: boolean; refs: string[] };
   imported: AgentToolConnectivityReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentToolConnectivityReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -274,11 +278,16 @@ export function buildAgentToolConnectivityReport(opts: {
     opts.imported.agentOrToolRuntimesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    infM3Satisfied = null;
-    notes.push(
-      "Imported agentOrToolRuntimesPresent=false — INF-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    infM3Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported agentOrToolRuntimesPresent=false — INF-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.agentOrToolRuntimesPresent === false &&
     surfaceProvedForNaOverride
@@ -390,7 +399,7 @@ export function buildAgentToolConnectivityReport(opts: {
 export const agentToolConnectivityCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const depRefs = collectRefs(
       ctx.targetPath,
@@ -427,6 +436,7 @@ export const agentToolConnectivityCollector: Collector = {
         unauthorizedAccessProbe: { found: probeRefs.length > 0, refs: probeRefs },
         agentToolRuntimes: { found: runtimeRefs.length > 0, refs: runtimeRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(depRefs.length || runtimeRefs.length ? ["repo_signal"] : []),

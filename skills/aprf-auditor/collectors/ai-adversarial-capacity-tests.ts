@@ -24,7 +24,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -102,7 +105,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -196,6 +199,7 @@ export function buildAiAdversarialCapacityTestsReport(opts: {
   agentLoop: { found: boolean; refs: string[] };
   sloConcurrency: { found: boolean; refs: string[] };
   imported: AiAdversarialCapacityTestsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiAdversarialCapacityTestsReport {
   const notes: string[] = [];
   const capacitySignalsPresent =
@@ -254,7 +258,10 @@ export function buildAiAdversarialCapacityTestsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!capacitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -332,7 +339,7 @@ export function buildAiAdversarialCapacityTestsReport(opts: {
 export const aiAdversarialCapacityTestsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const capacity = collectRefs(
       ctx.targetPath,
@@ -372,6 +379,7 @@ export const aiAdversarialCapacityTestsCollector: Collector = {
         refs: sloConcurrency,
       },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

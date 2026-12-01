@@ -13,7 +13,15 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact } from "./lib/fs.ts";
+import {
+  absentSurfaceStatus,
+  ensureDir,
+  listImportFiles,
+  readText,
+  redact,
+  walkCap,
+  walkTruncatedSinceCap,
+} from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -132,6 +140,7 @@ export function buildAiExternalToolInventoryReport(opts: {
   toolRegistry: { found: boolean; refs: string[] };
   versionPin: { found: boolean; refs: string[] };
   imported: AiExternalToolInventoryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExternalToolInventoryReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -202,11 +211,16 @@ export function buildAiExternalToolInventoryReport(opts: {
       "Imported evidence shows incomplete pin/owner/review coverage or unpinned latest/floating entries — SCI-M2 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
-    sciM2Satisfied = null;
-    notes.push(
-      "Imported productionAiExternalToolsOrIntegrationsPresent=false — SCI-M2 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    sciM2Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiExternalToolsOrIntegrationsPresent=false — SCI-M2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAiExternalToolsOrIntegrationsPresent === false &&
     surfaceProvedForNaOverride
@@ -270,7 +284,7 @@ export function buildAiExternalToolInventoryReport(opts: {
 export const aiExternalToolInventoryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const mcpRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -303,6 +317,7 @@ export const aiExternalToolInventoryCollector: Collector = {
       toolRegistry: { found: regRefs.length > 0, refs: regRefs },
       versionPin: { found: pinRefs.length > 0, refs: pinRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

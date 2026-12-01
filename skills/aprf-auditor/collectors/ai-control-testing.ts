@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".csv"],
   });
   for (const f of files) {
@@ -216,6 +219,7 @@ export function buildAiControlTestingReport(opts: {
   signals: AiControlTestingReport["signals"];
   complianceSignals: boolean;
   imported: AiControlTestingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiControlTestingReport {
   const notes: string[] = [];
   const testingSignalsPresent =
@@ -283,7 +287,10 @@ export function buildAiControlTestingReport(opts: {
     !testingSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -350,11 +357,11 @@ export function buildAiControlTestingReport(opts: {
 export const aiControlTestingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const complianceSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
       ).length > 0;
@@ -398,6 +405,7 @@ export const aiControlTestingCollector: Collector = {
       },
       complianceSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

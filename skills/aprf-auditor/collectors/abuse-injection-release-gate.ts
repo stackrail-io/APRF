@@ -26,7 +26,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -204,7 +207,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -324,6 +327,7 @@ export function buildAbuseInjectionReleaseGateReport(opts: {
   gate: { found: boolean; refs: string[] };
   waiver: { found: boolean; refs: string[] };
   imported: AbuseInjectionReleaseGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): AbuseInjectionReleaseGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -393,11 +397,16 @@ export function buildAbuseInjectionReleaseGateReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
-    secM3Satisfied = null;
-    notes.push(
-      "Imported customerFacingAiReleasesPresent=false — SEC-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    secM3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported customerFacingAiReleasesPresent=false — SEC-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (!gateSignalsPresent && !opts.imported.found) {
     statusHint = "not_demonstrated";
     secM3Satisfied = null;
@@ -483,7 +492,7 @@ export function buildAbuseInjectionReleaseGateReport(opts: {
 export const abuseInjectionReleaseGateCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const suiteRefs = collectRefs(
       ctx.targetPath,
@@ -520,6 +529,7 @@ export const abuseInjectionReleaseGateCollector: Collector = {
       gate: { found: gateRefs.length > 0, refs: gateRefs },
       waiver: { found: waiverRefs.length > 0, refs: waiverRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

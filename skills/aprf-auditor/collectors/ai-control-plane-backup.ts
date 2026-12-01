@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".md",
       ".txt",
@@ -172,6 +175,7 @@ export function buildAiControlPlaneBackupReport(opts: {
   artifacts: { found: boolean; refs: string[] };
   restoreTest: { found: boolean; refs: string[] };
   imported: AiControlPlaneBackupReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiControlPlaneBackupReport {
   const notes: string[] = [];
   const aiArtifactSignalsPresent = opts.artifacts.found;
@@ -227,7 +231,10 @@ export function buildAiControlPlaneBackupReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!aiArtifactSignalsPresent && !backupSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relM4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -301,7 +308,7 @@ export function buildAiControlPlaneBackupReport(opts: {
 export const aiControlPlaneBackupCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const artifactRefs = collectRefs(
       ctx.targetPath,
@@ -340,6 +347,7 @@ export const aiControlPlaneBackupCollector: Collector = {
       artifacts: { found: artifactRefs.length > 0, refs: artifactRefs },
       restoreTest: { found: restoreRefs.length > 0, refs: restoreRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

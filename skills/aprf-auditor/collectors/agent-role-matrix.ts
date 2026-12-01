@@ -21,7 +21,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -95,7 +98,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -194,6 +197,7 @@ export function buildAgentRoleMatrixReport(opts: {
   roleMatrix: { found: boolean; refs: string[] };
   accessReview: { found: boolean; refs: string[] };
   imported: AgentRoleMatrixReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentRoleMatrixReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -268,11 +272,16 @@ export function buildAgentRoleMatrixReport(opts: {
     opts.imported.productionAgentOrAutomationIdentitiesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    authzM3Satisfied = null;
-    notes.push(
-      "Imported productionAgentOrAutomationIdentitiesPresent=false — AUTHZ-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    authzM3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported productionAgentOrAutomationIdentitiesPresent=false — AUTHZ-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAgentOrAutomationIdentitiesPresent === false &&
     surfaceProvedForNaOverride
@@ -363,7 +372,7 @@ export function buildAgentRoleMatrixReport(opts: {
 export const agentRoleMatrixCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 4000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const agentRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -387,6 +396,7 @@ export const agentRoleMatrixCollector: Collector = {
       roleMatrix: { found: matrixRefs.length > 0, refs: matrixRefs },
       accessReview: { found: reviewRefs.length > 0, refs: reviewRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

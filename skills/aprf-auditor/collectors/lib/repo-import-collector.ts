@@ -73,7 +73,7 @@ export function repoImportCollector(spec: RepoImportCollectorSpec): Collector {
     async collect(ctx: CollectorContext) {
       const ingest = await importIngestCollector(spec.id).collect(ctx);
       const files = walkFiles(ctx.targetPath, {
-        maxFiles: spec.maxFiles ?? ctx.maxFiles ?? 4000,
+        maxFiles: spec.maxFiles ?? ctx.maxFiles,
         extensions: spec.extensions,
       });
       const nodes: EvidenceNode[] = withRelatedChecks(

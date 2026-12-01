@@ -146,8 +146,30 @@ export const INDEX_EXTENSIONS: readonly string[] = [
   ".ipynb",
 ];
 
+let truncSinceCap = false;
+
 export function walkCap(maxFiles?: number): number {
+  truncSinceCap = false;
   return maxFiles ?? DEFAULT_MAX_FILES;
+}
+
+/** True if any `walkFiles` call since the last `walkCap()` stopped at its cap. */
+export function walkTruncatedSinceCap(): boolean {
+  return truncSinceCap;
+}
+
+export const INCOMPLETE_WALK_NOTE =
+  "Walk truncated before confirming no applicable surface — cannot N/A.";
+
+export function absentSurfaceStatus(
+  walkTruncated: boolean,
+  notes: string[],
+): "not_applicable" | "not_demonstrated" {
+  if (walkTruncated) {
+    notes.push(INCOMPLETE_WALK_NOTE);
+    return "not_demonstrated";
+  }
+  return "not_applicable";
 }
 
 function indexCoversRequestedExtensions(exts?: string[]): boolean {
@@ -275,6 +297,7 @@ export function walkFiles(
       scanned: sliced.length,
       cappedAt: max,
     };
+    truncSinceCap = truncSinceCap || lastMeta.truncated;
     return sliced;
   }
 
@@ -387,6 +410,7 @@ export function walkFiles(
     queue.push(...nextDirs, ...delayedDirs);
   }
   lastMeta = { truncated, scanned: out.length, cappedAt: max };
+  truncSinceCap = truncSinceCap || lastMeta.truncated;
   return out.sort((a, b) => a.localeCompare(b));
 }
 

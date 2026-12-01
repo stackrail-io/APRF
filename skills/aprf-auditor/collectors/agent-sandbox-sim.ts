@@ -21,7 +21,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -89,7 +92,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -106,7 +109,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_PATH_RE.test(path) ||
         /\b(AgentExecutor|langgraph|CrewAI|AutoGen|create_react_agent|multi-?agent)\b/i.test(
@@ -225,6 +228,7 @@ export function buildAgentSandboxSimReport(opts: {
   promotionGates: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentSandboxSimReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentSandboxSimReport {
   const notes: string[] = [];
   const sandboxEnvPresent = opts.sandboxEnv.found;
@@ -277,7 +281,10 @@ export function buildAgentSandboxSimReport(opts: {
         opts.imported.daysBeforeRelease > 30));
 
   if (!opts.agentSignals && !sandboxEnvPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -340,7 +347,7 @@ export function buildAgentSandboxSimReport(opts: {
 export const agentSandboxSimCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const agentSignals = detectAgentSignals(ctx.targetPath, maxFiles);
 
     const sandboxRefs = collectRefs(
@@ -375,6 +382,7 @@ export const agentSandboxSimCollector: Collector = {
       promotionGates: { found: gateRefs.length > 0, refs: gateRefs },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

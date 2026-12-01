@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -106,7 +109,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -197,6 +200,7 @@ export function buildAiExfilDetectionReport(opts: {
   sensitiveAi: { found: boolean; refs: string[] };
   validation: { found: boolean; refs: string[] };
   imported: AiExfilDetectionReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExfilDetectionReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -231,7 +235,7 @@ export function buildAiExfilDetectionReport(opts: {
     );
   } else if (gateSignalsPresent) {
     notes.push(
-      "Detection signals alone are PARTIAL — import sensitiveAiContextsExfilDetectionConfigured=true + detectionMechanismCoversSensitiveAiPaths=true + latestDetectionValidationWithin90DaysWithExpectedAlertsOrZeroSilentMisses=true (measuredAt ≤90d) under imports/ai-exfil-detection/ to PASS. Set sensitiveAiContextsPresent=false for NOT_APPLICABLE. mechanismClass may name canary, dlp, siem, ueba, or equivalent.",
+      "Detection signals alone are PARTIAL — import sensitiveAiContextsExfilDetectionConfigured=true + detectionMechanismCoversSensitiveAiPaths=true + latestDetectionValidationWithin90DaysWithExpectedAlertsOrZeroSilentMisses=true (measuredAt ≤90d) under imports/ai-exfil-detection/ to PASS. Set sensitiveAiContextsPresent=false for NOT_APPLICABLE only after a complete scan (increase --max-files if the walk is truncated). mechanismClass may name canary, dlp, siem, ueba, or equivalent.",
     );
   }
 
@@ -264,11 +268,16 @@ export function buildAiExfilDetectionReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
-    secR3Satisfied = null;
-    notes.push(
-      "Imported sensitiveAiContextsPresent=false — SEC-R3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    secR3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported sensitiveAiContextsPresent=false — SEC-R3 NOT_APPLICABLE.",
+      );
+    }
   } else if (!gateSignalsPresent && !opts.imported.found) {
     statusHint = "not_demonstrated";
     secR3Satisfied = null;
@@ -342,7 +351,7 @@ export function buildAiExfilDetectionReport(opts: {
 export const aiExfilDetectionCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const canaryRefs = collectRefs(
       ctx.targetPath,
@@ -377,6 +386,7 @@ export const aiExfilDetectionCollector: Collector = {
       sensitiveAi: { found: sensitiveRefs.length > 0, refs: sensitiveRefs },
       validation: { found: validationRefs.length > 0, refs: validationRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -94,7 +97,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -164,6 +167,7 @@ export function buildAiChaosDependencyReport(opts: {
   aiDependency: { found: boolean; refs: string[] };
   afterAction: { found: boolean; refs: string[] };
   imported: AiChaosDependencyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiChaosDependencyReport {
   const notes: string[] = [];
   const chaosSignalsPresent =
@@ -219,7 +223,10 @@ export function buildAiChaosDependencyReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!chaosSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR5Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -286,7 +293,7 @@ export function buildAiChaosDependencyReport(opts: {
 export const aiChaosDependencyCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const chaosRefs = collectRefs(
       ctx.targetPath,
@@ -322,6 +329,7 @@ export const aiChaosDependencyCollector: Collector = {
         refs: afterActionRefs,
       },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

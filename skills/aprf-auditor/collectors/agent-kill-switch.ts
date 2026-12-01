@@ -24,7 +24,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -117,7 +120,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -134,7 +137,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_PATH_RE.test(path) ||
         /\b(AgentExecutor|langgraph|CrewAI|AutoGen|multi-?agent)\b/i.test(text),
@@ -263,6 +266,7 @@ export function buildAgentKillSwitchReport(opts: {
   testSignals: AgentKillSwitchReport["testSignals"];
   agentSignals: boolean;
   imported: AgentKillSwitchReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentKillSwitchReport {
   const notes: string[] = [];
   const killApiPresent = opts.killApi.found;
@@ -330,7 +334,10 @@ export function buildAgentKillSwitchReport(opts: {
       opts.imported.architectureReviewOk === false);
 
   if (!opts.agentSignals && !killApiPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -411,7 +418,7 @@ export function buildAgentKillSwitchReport(opts: {
 export const agentKillSwitchCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 4000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const killRefs = collectRefs(
       ctx.targetPath,
@@ -507,6 +514,7 @@ export const agentKillSwitchCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

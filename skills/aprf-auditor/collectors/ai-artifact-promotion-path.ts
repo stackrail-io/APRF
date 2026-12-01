@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -100,7 +103,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".sh"],
   });
   for (const f of files) {
@@ -117,7 +120,7 @@ function detectAiArtifactSignals(targetPath: string, maxFiles: number): boolean 
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_ARTIFACT_RE.test(path) || AI_ARTIFACT_RE.test(text),
       5,
     ).length > 0
@@ -199,6 +202,7 @@ export function buildAiArtifactPromotionPathReport(opts: {
   hotEditPolicy: { found: boolean; refs: string[] };
   aiArtifactSignals: boolean;
   imported: AiArtifactPromotionPathReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiArtifactPromotionPathReport {
   const notes: string[] = [];
   const promotionSignalsPresent =
@@ -256,7 +260,10 @@ export function buildAiArtifactPromotionPathReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiArtifactSignals && !promotionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -353,7 +360,7 @@ export function buildAiArtifactPromotionPathReport(opts: {
 export const aiArtifactPromotionPathCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiArtifactSignals = detectAiArtifactSignals(ctx.targetPath, maxFiles);
 
     const promotionRefs = collectRefs(
@@ -392,6 +399,7 @@ export const aiArtifactPromotionPathCollector: Collector = {
       hotEditPolicy: { found: hotEditRefs.length > 0, refs: hotEditRefs },
       aiArtifactSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

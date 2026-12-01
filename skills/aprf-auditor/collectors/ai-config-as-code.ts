@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -91,7 +94,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -120,7 +123,7 @@ function detectAiConfigSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) => AI_CONFIG_RE.test(path) || AI_CONFIG_RE.test(text),
       5,
     ).length > 0
@@ -184,6 +187,7 @@ export function buildAiConfigAsCodeReport(opts: {
   drift: { found: boolean; refs: string[] };
   aiConfigSignals: boolean;
   imported: AiConfigAsCodeReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiConfigAsCodeReport {
   const notes: string[] = [];
   const configAsCodeSignalsPresent =
@@ -240,7 +244,10 @@ export function buildAiConfigAsCodeReport(opts: {
     !configAsCodeSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -309,7 +316,7 @@ export function buildAiConfigAsCodeReport(opts: {
 export const aiConfigAsCodeCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiConfigSignals = detectAiConfigSignals(ctx.targetPath, maxFiles);
 
     const declarativeRefs = collectRefs(
@@ -348,6 +355,7 @@ export const aiConfigAsCodeCollector: Collector = {
       drift: { found: driftRefs.length > 0, refs: driftRefs },
       aiConfigSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

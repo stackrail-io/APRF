@@ -20,6 +20,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -96,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -214,6 +217,7 @@ export function buildAiAcceptableUsePolicyReport(opts: {
   signals: AiAcceptableUsePolicyReport["signals"];
   policyContextSignals: boolean;
   imported: AiAcceptableUsePolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiAcceptableUsePolicyReport {
   const notes: string[] = [];
   const policySignalsPresent =
@@ -281,7 +285,10 @@ export function buildAiAcceptableUsePolicyReport(opts: {
     !policySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     orgM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -346,11 +353,11 @@ export function buildAiAcceptableUsePolicyReport(opts: {
 export const aiAcceptableUsePolicyCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const policyContextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
       ).length > 0;
@@ -403,6 +410,7 @@ export const aiAcceptableUsePolicyCollector: Collector = {
       },
       policyContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

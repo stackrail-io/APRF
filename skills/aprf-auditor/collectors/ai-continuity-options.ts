@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -98,7 +101,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -115,7 +118,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -183,6 +186,7 @@ export function buildAiContinuityOptionsReport(opts: {
   owner: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiContinuityOptionsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiContinuityOptionsReport {
   const notes: string[] = [];
   const continuitySignalsPresent =
@@ -244,7 +248,10 @@ export function buildAiContinuityOptionsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !continuitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -318,7 +325,7 @@ export function buildAiContinuityOptionsReport(opts: {
 export const aiContinuityOptionsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const continuityRefs = collectRefs(
@@ -361,6 +368,7 @@ export const aiContinuityOptionsCollector: Collector = {
       owner: { found: ownerRefs.length > 0, refs: ownerRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

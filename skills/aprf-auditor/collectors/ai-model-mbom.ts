@@ -12,7 +12,15 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact } from "./lib/fs.ts";
+import {
+  absentSurfaceStatus,
+  ensureDir,
+  listImportFiles,
+  readText,
+  redact,
+  walkCap,
+  walkTruncatedSinceCap,
+} from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -133,6 +141,7 @@ export function buildAiModelMbomReport(opts: {
   modelRegistry: { found: boolean; refs: string[] };
   sbom: { found: boolean; refs: string[] };
   imported: AiModelMbomReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiModelMbomReport {
   const notes: string[] = [];
   const modelMetadataPresent = opts.mbom.found || opts.modelRegistry.found;
@@ -195,11 +204,16 @@ export function buildAiModelMbomReport(opts: {
       "Imported evidence shows incomplete MBOM linkage or retention <90 days — SCI-R2 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
-    sciR2Satisfied = null;
-    notes.push(
-      "Imported productionModelPinsPresent=false — SCI-R2 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    sciR2Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionModelPinsPresent=false — SCI-R2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionModelPinsPresent === false &&
     surfaceProvedForNaOverride
@@ -263,7 +277,7 @@ export function buildAiModelMbomReport(opts: {
 export const aiModelMbomCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const mbomRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -289,6 +303,7 @@ export const aiModelMbomCollector: Collector = {
       modelRegistry: { found: regRefs.length > 0, refs: regRefs },
       sbom: { found: sbomRefs.length > 0, refs: sbomRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

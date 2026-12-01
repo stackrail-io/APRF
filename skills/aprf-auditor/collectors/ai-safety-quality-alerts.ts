@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".tf", ".hcl"],
   });
   for (const f of files) {
@@ -169,6 +172,7 @@ export function buildAiSafetyQualityAlertsReport(opts: {
   safetyQuality: { found: boolean; refs: string[] };
   paging: { found: boolean; refs: string[] };
   imported: AiSafetyQualityAlertsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSafetyQualityAlertsReport {
   const notes: string[] = [];
   const alertSignalsPresent =
@@ -223,7 +227,10 @@ export function buildAiSafetyQualityAlertsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!alertSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -289,7 +296,7 @@ export function buildAiSafetyQualityAlertsReport(opts: {
 export const aiSafetyQualityAlertsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const safetyQuality = collectRefs(
       ctx.targetPath,
@@ -318,6 +325,7 @@ export const aiSafetyQualityAlertsCollector: Collector = {
       },
       paging: { found: paging.length > 0, refs: paging },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -21,7 +21,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -91,7 +94,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -108,7 +111,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_PATH_RE.test(path) ||
         /\b(AgentExecutor|langgraph|CrewAI|AutoGen|create_react_agent|multi-?agent)\b/i.test(
@@ -209,6 +212,7 @@ export function buildAgentGoalPolicyReport(opts: {
   denyTests: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentGoalPolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentGoalPolicyReport {
   const notes: string[] = [];
   const policyPresent = opts.policy.found;
@@ -261,7 +265,10 @@ export function buildAgentGoalPolicyReport(opts: {
       opts.imported.rulesHaveOwner === false);
 
   if (!opts.agentSignals && !policyPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -333,7 +340,7 @@ export function buildAgentGoalPolicyReport(opts: {
 export const agentGoalPolicyCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const agentSignals = detectAgentSignals(ctx.targetPath, maxFiles);
 
     const policyRefs = collectRefs(
@@ -369,6 +376,7 @@ export const agentGoalPolicyCollector: Collector = {
       denyTests: { found: denyRefs.length > 0, refs: denyRefs },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

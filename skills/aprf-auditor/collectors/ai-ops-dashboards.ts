@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -104,7 +107,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -190,6 +193,7 @@ export function buildAiOpsDashboardsReport(opts: {
   quality: { found: boolean; refs: string[] };
   nearRealtime: { found: boolean; refs: string[] };
   imported: AiOpsDashboardsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiOpsDashboardsReport {
   const notes: string[] = [];
   const dashboardSignalsPresent =
@@ -244,7 +248,10 @@ export function buildAiOpsDashboardsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!dashboardSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -319,7 +326,7 @@ export function buildAiOpsDashboardsReport(opts: {
 export const aiOpsDashboardsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const dashboard = collectRefs(
       ctx.targetPath,
@@ -369,6 +376,7 @@ export const aiOpsDashboardsCollector: Collector = {
       quality: { found: quality.length > 0, refs: quality },
       nearRealtime: { found: nearRealtime.length > 0, refs: nearRealtime },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

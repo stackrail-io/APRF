@@ -21,7 +21,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -103,7 +106,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -191,6 +194,7 @@ export function buildAiRuntimePatchingReport(opts: {
   cveOrAgeScan: { found: boolean; refs: string[] };
   waivers: { found: boolean; refs: string[] };
   imported: AiRuntimePatchingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRuntimePatchingReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -277,11 +281,16 @@ export function buildAiRuntimePatchingReport(opts: {
     opts.imported.productionAiRuntimeEnvironmentsPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    infM2Satisfied = null;
-    notes.push(
-      "Imported productionAiRuntimeEnvironmentsPresent=false — INF-M2 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    infM2Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiRuntimeEnvironmentsPresent=false — INF-M2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAiRuntimeEnvironmentsPresent === false &&
     surfaceProvedForNaOverride
@@ -391,7 +400,7 @@ export function buildAiRuntimePatchingReport(opts: {
 export const aiRuntimePatchingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const slaRefs = collectRefs(
       ctx.targetPath,
@@ -427,6 +436,7 @@ export const aiRuntimePatchingCollector: Collector = {
         cveOrAgeScan: { found: cveRefs.length > 0, refs: cveRefs },
         waivers: { found: waiverRefs.length > 0, refs: waiverRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(slaRefs.length ||

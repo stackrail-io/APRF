@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -94,7 +97,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -111,7 +114,7 @@ function detectDeletionSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         PATH_RE.test(path) ||
         MEMORY_RE.test(text) ||
@@ -199,6 +202,7 @@ export function buildAiDeletionExportReport(opts: {
   signals: AiDeletionExportReport["signals"];
   deletionSignals: boolean;
   imported: AiDeletionExportReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDeletionExportReport {
   const notes: string[] = [];
   const procedureSignalsPresent =
@@ -260,7 +264,10 @@ export function buildAiDeletionExportReport(opts: {
     !opts.signals.procedure.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -332,7 +339,7 @@ export function buildAiDeletionExportReport(opts: {
 export const aiDeletionExportCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const deletionSignals = detectDeletionSignals(ctx.targetPath, maxFiles);
 
     const inCtx = (path: string, text: string) =>
@@ -380,6 +387,7 @@ export const aiDeletionExportCollector: Collector = {
       },
       deletionSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

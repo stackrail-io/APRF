@@ -17,7 +17,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -88,7 +91,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   })) {
     const r = rel(targetPath, f);
@@ -164,6 +167,7 @@ export function buildAiLeadershipReviewReport(opts: {
   signals: AiLeadershipReviewReport["signals"];
   contextSignals: boolean;
   imported: AiLeadershipReviewReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiLeadershipReviewReport {
   const notes: string[] = [];
   const reviewSignalsPresent =
@@ -206,7 +210,10 @@ export function buildAiLeadershipReviewReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
   if (!opts.contextSignals && !reviewSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
   } else if (measuredFail) {
     statusHint = "fail";
     orgR1Satisfied = false;
@@ -228,6 +235,8 @@ export function buildAiLeadershipReviewReport(opts: {
         );
       }
     }
+  } else {
+    statusHint = "not_demonstrated";
   }
   return {
     schemaVersion: "0.2.0",
@@ -245,11 +254,11 @@ export function buildAiLeadershipReviewReport(opts: {
 export const aiLeadershipReviewCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const contextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (p, t) => PATH_RE.test(p) || PATH_RE.test(t),
         5,
       ).length > 0;
@@ -277,6 +286,7 @@ export const aiLeadershipReviewCollector: Collector = {
       },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
     ensureDir(join(ctx.outputDir, "imports", PLUGIN_ID));
     writeFileSync(

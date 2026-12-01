@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -96,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -175,6 +178,7 @@ export function buildAiErrorBudgetReleaseGateReport(opts: {
   releaseGate: { found: boolean; refs: string[] };
   gatedEvent: { found: boolean; refs: string[] };
   imported: AiErrorBudgetReleaseGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiErrorBudgetReleaseGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -226,7 +230,10 @@ export function buildAiErrorBudgetReleaseGateReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!gateSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -291,7 +298,7 @@ export function buildAiErrorBudgetReleaseGateReport(opts: {
 export const aiErrorBudgetReleaseGateCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const errorBudget = collectRefs(
       ctx.targetPath,
@@ -322,6 +329,7 @@ export const aiErrorBudgetReleaseGateCollector: Collector = {
       releaseGate: { found: releaseGate.length > 0, refs: releaseGate },
       gatedEvent: { found: gatedEvent.length > 0, refs: gatedEvent },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

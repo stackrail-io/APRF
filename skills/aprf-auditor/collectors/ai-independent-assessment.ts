@@ -20,6 +20,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -252,6 +255,7 @@ export function buildAiIndependentAssessmentReport(opts: {
   signals: AiIndependentAssessmentReport["signals"];
   assessmentContextSignals: boolean;
   imported: AiIndependentAssessmentReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIndependentAssessmentReport {
   const notes: string[] = [];
   const assessmentSignalsPresent =
@@ -323,7 +327,10 @@ export function buildAiIndependentAssessmentReport(opts: {
     !assessmentSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -389,11 +396,11 @@ export function buildAiIndependentAssessmentReport(opts: {
 export const aiIndependentAssessmentCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const assessmentContextSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) =>
           PATH_RE.test(path) ||
           PATH_RE.test(text) ||
@@ -440,6 +447,7 @@ export const aiIndependentAssessmentCollector: Collector = {
       },
       assessmentContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

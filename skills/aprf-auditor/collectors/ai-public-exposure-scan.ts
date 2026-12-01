@@ -21,7 +21,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -103,7 +106,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -197,6 +200,7 @@ export function buildAiPublicExposureScanReport(opts: {
   edgeAuth: { found: boolean; refs: string[] };
   cspmScan: { found: boolean; refs: string[] };
   imported: AiPublicExposureScanReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiPublicExposureScanReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -287,11 +291,16 @@ export function buildAiPublicExposureScanReport(opts: {
     opts.imported.aiDataStoresOrControlPlanesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    infM1Satisfied = null;
-    notes.push(
-      "Imported aiDataStoresOrControlPlanesPresent=false — INF-M1 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    infM1Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported aiDataStoresOrControlPlanesPresent=false — INF-M1 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.aiDataStoresOrControlPlanesPresent === false &&
     surfaceProvedForNaOverride
@@ -401,7 +410,7 @@ export function buildAiPublicExposureScanReport(opts: {
 export const aiPublicExposureScanCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const dataStoreRefs = collectRefs(
       ctx.targetPath,
@@ -440,6 +449,7 @@ export const aiPublicExposureScanCollector: Collector = {
         edgeAuth: { found: edgeAuthRefs.length > 0, refs: edgeAuthRefs },
         cspmScan: { found: cspmRefs.length > 0, refs: cspmRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(dataStoreRefs.length ||

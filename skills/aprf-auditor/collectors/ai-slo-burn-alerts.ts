@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -96,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -160,6 +163,7 @@ export function buildAiSloBurnAlertsReport(opts: {
   notify: { found: boolean; refs: string[] };
   alertTest: { found: boolean; refs: string[] };
   imported: AiSloBurnAlertsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSloBurnAlertsReport {
   const notes: string[] = [];
   const alertSignalsPresent =
@@ -205,7 +209,10 @@ export function buildAiSloBurnAlertsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!alertSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfM3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -271,7 +278,7 @@ export function buildAiSloBurnAlertsReport(opts: {
 export const aiSloBurnAlertsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const burnAlert = collectRefs(
       ctx.targetPath,
@@ -310,6 +317,7 @@ export const aiSloBurnAlertsCollector: Collector = {
       notify: { found: notify.length > 0, refs: notify },
       alertTest: { found: alertTest.length > 0, refs: alertTest },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -25,7 +25,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -155,6 +158,8 @@ export interface AgentCharterInventoryReport {
     allRequiredFieldsPresent: boolean;
     completenessProven: boolean;
     inScope: boolean;
+    /** True when the repo walk stopped at --max-files before absence could be confirmed. */
+    walkTruncated: boolean;
     naReason: string | null;
     appliesTo: string[];
     notApplicableTo: string[];
@@ -408,7 +413,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -433,7 +438,7 @@ function detectScopeSignals(
   let framework = false;
   let productionRuntime = false;
   const files = walkFiles(targetPath, {
-    maxFiles: Math.min(maxFiles, 2000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -814,6 +819,7 @@ export function buildAgentCharterInventoryReport(opts: {
   agentSignals: boolean;
   frameworkOnly: boolean;
   imported: AgentCharterInventoryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentCharterInventoryReport {
   const notes: string[] = [];
   const gapNotes: string[] = [];
@@ -838,14 +844,19 @@ export function buildAgentCharterInventoryReport(opts: {
       importedAgents ||
       (opts.agentSignals && !opts.frameworkOnly));
 
-  if (!opts.agentSignals && !opts.inventory.found && !opts.charters.found) {
+  if (
+    !opts.agentSignals &&
+    !opts.inventory.found &&
+    !opts.charters.found &&
+    !opts.walkTruncated
+  ) {
     pushInfo(
       "No agent/charter signals — AGN-M1 may be NOT_APPLICABLE if there are no production agents.",
     );
   }
   if (opts.inventory.found) {
     pushInfo(`Inventory refs: ${opts.inventory.refs.slice(0, 4).join(", ")}`);
-  } else if (inScope) {
+  } else if (inScope && !opts.walkTruncated) {
     pushGap(
       "No agent inventory manifest found (agents.yaml / charters/ / AGENT.md / registry).",
     );
@@ -898,21 +909,26 @@ export function buildAgentCharterInventoryReport(opts: {
       opts.imported.complete === false);
 
   if (!inScope) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnM1Satisfied = null;
-    const applies =
-      appliesTo.length > 0
-        ? appliesTo.join(", ")
-        : "production agent runtimes";
-    const excludes =
-      notApplicableTo.length > 0
-        ? notApplicableTo.join(", ")
-        : "agent frameworks, SDKs, libraries";
-    naReason =
-      opts.imported.productionAgentsPresent === false
-        ? `Import attested productionAgentsPresent=false — AGN-M1 applies to ${applies}; not ${excludes}.`
-        : `No production agent inventory/runtime — only framework/SDK/library or empty signals. AGN-M1 applies to ${applies}; not ${excludes}.`;
-    pushInfo(naReason);
+    if (!opts.walkTruncated) {
+      const applies =
+        appliesTo.length > 0
+          ? appliesTo.join(", ")
+          : "production agent runtimes";
+      const excludes =
+        notApplicableTo.length > 0
+          ? notApplicableTo.join(", ")
+          : "agent frameworks, SDKs, libraries";
+      naReason =
+        opts.imported.productionAgentsPresent === false
+          ? `Import attested productionAgentsPresent=false — AGN-M1 applies to ${applies}; not ${excludes}.`
+          : `No production agent inventory/runtime — only framework/SDK/library or empty signals. AGN-M1 applies to ${applies}; not ${excludes}.`;
+      pushInfo(naReason);
+    }
   } else if (measuredFail) {
     statusHint = "fail";
     agnM1Satisfied = false;
@@ -1006,6 +1022,7 @@ export function buildAgentCharterInventoryReport(opts: {
       allRequiredFieldsPresent: allFields,
       completenessProven: completenessOk,
       inScope,
+      walkTruncated: Boolean(opts.walkTruncated),
       naReason,
       appliesTo,
       notApplicableTo,
@@ -1021,7 +1038,7 @@ export function buildAgentCharterInventoryReport(opts: {
 export const agentCharterInventoryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 4000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const inventoryRefs = collectRefs(
       ctx.targetPath,
@@ -1119,6 +1136,7 @@ export const agentCharterInventoryCollector: Collector = {
       agentSignals: scope.agent,
       frameworkOnly: scope.frameworkOnly,
       imported: importedMeta,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

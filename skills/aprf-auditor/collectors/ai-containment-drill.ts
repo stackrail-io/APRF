@@ -23,6 +23,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -105,7 +108,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".md",
       ".txt",
@@ -199,6 +202,7 @@ export function buildAiContainmentDrillReport(opts: {
   rollback: { found: boolean; refs: string[] };
   drillOrBudget: { found: boolean; refs: string[] };
   imported: AiContainmentDrillReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiContainmentDrillReport {
   const notes: string[] = [];
   const actionSignalCount = [
@@ -263,7 +267,10 @@ export function buildAiContainmentDrillReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!containmentSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -334,7 +341,7 @@ export function buildAiContainmentDrillReport(opts: {
 export const aiContainmentDrillCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const pause = collectRefs(
       ctx.targetPath,
@@ -377,6 +384,7 @@ export const aiContainmentDrillCollector: Collector = {
       rollback: { found: rollback.length > 0, refs: rollback },
       drillOrBudget: { found: drillOrBudget.length > 0, refs: drillOrBudget },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

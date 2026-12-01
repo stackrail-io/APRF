@@ -23,6 +23,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -97,7 +100,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".csv", ".pdf"],
   });
   for (const f of files) {
@@ -172,6 +175,7 @@ export function buildAiSafetyEdgeSamplingReport(opts: {
   cadence: { found: boolean; refs: string[] };
   backlog: { found: boolean; refs: string[] };
   imported: AiSafetyEdgeSamplingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSafetyEdgeSamplingReport {
   const notes: string[] = [];
   const samplingSignalsPresent =
@@ -223,7 +227,10 @@ export function buildAiSafetyEdgeSamplingReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!samplingSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     safR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -293,7 +300,7 @@ export function buildAiSafetyEdgeSamplingReport(opts: {
 export const aiSafetyEdgeSamplingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const planRefs = collectRefs(
       ctx.targetPath,
@@ -330,6 +337,7 @@ export const aiSafetyEdgeSamplingCollector: Collector = {
       cadence: { found: cadenceRefs.length > 0, refs: cadenceRefs },
       backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

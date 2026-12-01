@@ -23,6 +23,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".csv", ".py", ".ts"],
   });
   for (const f of files) {
@@ -168,6 +171,7 @@ export function buildAiFairnessEvalReport(opts: {
   highStakes: { found: boolean; refs: string[] };
   inventory: { found: boolean; refs: string[] };
   imported: AiFairnessEvalReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiFairnessEvalReport {
   const notes: string[] = [];
   const fairnessSignalsPresent =
@@ -236,7 +240,10 @@ export function buildAiFairnessEvalReport(opts: {
       "Imported highStakesDecisionPathsPresent=false — SAF-M4 NOT_APPLICABLE (conditionally mandatory).",
     );
   } else if (!fairnessSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     safM4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -306,7 +313,7 @@ export function buildAiFairnessEvalReport(opts: {
 export const aiFairnessEvalCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const fairnessRefs = collectRefs(
       ctx.targetPath,
@@ -334,6 +341,7 @@ export const aiFairnessEvalCollector: Collector = {
       highStakes: { found: highStakesRefs.length > 0, refs: highStakesRefs },
       inventory: { found: inventoryRefs.length > 0, refs: inventoryRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

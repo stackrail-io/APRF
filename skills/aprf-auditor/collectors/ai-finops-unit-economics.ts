@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -86,7 +89,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -103,7 +106,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -219,6 +222,7 @@ export function buildAiFinopsUnitEconomicsReport(opts: {
   reviews: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiFinopsUnitEconomicsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiFinopsUnitEconomicsReport {
   const notes: string[] = [];
   const metricsPresent =
@@ -281,7 +285,10 @@ export function buildAiFinopsUnitEconomicsReport(opts: {
     !opts.reviews.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -342,7 +349,7 @@ export function buildAiFinopsUnitEconomicsReport(opts: {
 export const aiFinopsUnitEconomicsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const metricRefs = collectRefs(
@@ -374,6 +381,7 @@ export const aiFinopsUnitEconomicsCollector: Collector = {
       reviews: { found: reviewRefs.length > 0, refs: reviewRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS, ".pdf"],
   });
   for (const f of files) {
@@ -156,6 +159,7 @@ export function buildAiMultiProviderContinuityReport(opts: {
   contract: { found: boolean; refs: string[] };
   failoverTest: { found: boolean; refs: string[] };
   imported: AiMultiProviderContinuityReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiMultiProviderContinuityReport {
   const notes: string[] = [];
   const continuitySignalsPresent =
@@ -209,7 +213,10 @@ export function buildAiMultiProviderContinuityReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!continuitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR7Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -272,7 +279,7 @@ export function buildAiMultiProviderContinuityReport(opts: {
 export const aiMultiProviderContinuityCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const multiProviderRefs = collectRefs(
       ctx.targetPath,
@@ -310,6 +317,7 @@ export const aiMultiProviderContinuityCollector: Collector = {
       contract: { found: contractRefs.length > 0, refs: contractRefs },
       failoverTest: { found: failoverRefs.length > 0, refs: failoverRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

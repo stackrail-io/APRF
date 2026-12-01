@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -98,7 +101,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS],
   });
   for (const f of files) {
@@ -173,6 +176,7 @@ export function buildAiOpsMetricsReport(opts: {
   quality: { found: boolean; refs: string[] };
   exporter: { found: boolean; refs: string[] };
   imported: AiOpsMetricsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiOpsMetricsReport {
   const notes: string[] = [];
   const metricsSignalsPresent =
@@ -222,7 +226,10 @@ export function buildAiOpsMetricsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!metricsSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -294,7 +301,7 @@ export function buildAiOpsMetricsReport(opts: {
 export const aiOpsMetricsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const latency = collectRefs(
       ctx.targetPath,
@@ -330,6 +337,7 @@ export const aiOpsMetricsCollector: Collector = {
       quality: { found: quality.length > 0, refs: quality },
       exporter: { found: exporter.length > 0, refs: exporter },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

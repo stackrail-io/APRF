@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -96,7 +99,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -125,7 +128,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -195,6 +198,7 @@ export function buildAiCircuitBulkheadReport(opts: {
   trip: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiCircuitBulkheadReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCircuitBulkheadReport {
   const notes: string[] = [];
   const isolationSignalsPresent =
@@ -244,7 +248,10 @@ export function buildAiCircuitBulkheadReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !isolationSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -316,7 +323,7 @@ export function buildAiCircuitBulkheadReport(opts: {
 export const aiCircuitBulkheadCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const breakerRefs = collectRefs(
@@ -364,6 +371,7 @@ export const aiCircuitBulkheadCollector: Collector = {
       trip: { found: tripRefs.length > 0, refs: tripRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

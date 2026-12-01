@@ -21,6 +21,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -86,7 +89,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -113,7 +116,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_PATH_RE.test(path) ||
         /\b(AgentExecutor|langgraph|CrewAI|AutoGen|multi-?agent|ai[_-]?system)\b/i.test(
@@ -228,6 +231,7 @@ export function buildAgentRaciOwnershipReport(opts: {
   roleSignals: AgentRaciOwnershipReport["roleSignals"];
   agentSignals: boolean;
   imported: AgentRaciOwnershipReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentRaciOwnershipReport {
   const notes: string[] = [];
   const raciPresent = opts.raciRegister.found;
@@ -283,7 +287,10 @@ export function buildAgentRaciOwnershipReport(opts: {
       opts.imported.coversAllProductionIds === false);
 
   if (!opts.agentSignals && !raciPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -353,7 +360,7 @@ export function buildAgentRaciOwnershipReport(opts: {
 export const agentRaciOwnershipCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const agentSignals = detectAgentSignals(ctx.targetPath, maxFiles);
 
     const raciRefs = collectRefs(
@@ -394,6 +401,7 @@ export const agentRaciOwnershipCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

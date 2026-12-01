@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".csv"],
   });
   for (const f of files) {
@@ -218,6 +221,7 @@ export function buildAiControlEvidenceMatrixReport(opts: {
   signals: AiControlEvidenceMatrixReport["signals"];
   complianceSignals: boolean;
   imported: AiControlEvidenceMatrixReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiControlEvidenceMatrixReport {
   const notes: string[] = [];
   const matrixSignalsPresent =
@@ -284,7 +288,10 @@ export function buildAiControlEvidenceMatrixReport(opts: {
     !matrixSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -347,11 +354,11 @@ export function buildAiControlEvidenceMatrixReport(opts: {
 export const aiControlEvidenceMatrixCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const complianceSignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
       ).length > 0;
@@ -391,6 +398,7 @@ export const aiControlEvidenceMatrixCollector: Collector = {
       },
       complianceSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

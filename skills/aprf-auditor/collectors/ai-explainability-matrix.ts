@@ -23,6 +23,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".pdf", ".csv"],
   });
   for (const f of files) {
@@ -165,6 +168,7 @@ export function buildAiExplainabilityMatrixReport(opts: {
   regulated: { found: boolean; refs: string[] };
   review: { found: boolean; refs: string[] };
   imported: AiExplainabilityMatrixReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExplainabilityMatrixReport {
   const notes: string[] = [];
   const matrixSignalsPresent =
@@ -220,7 +224,10 @@ export function buildAiExplainabilityMatrixReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!matrixSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -289,7 +296,7 @@ export function buildAiExplainabilityMatrixReport(opts: {
 export const aiExplainabilityMatrixCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const matrixRefs = collectRefs(
       ctx.targetPath,
@@ -320,6 +327,7 @@ export const aiExplainabilityMatrixCollector: Collector = {
       regulated: { found: regulatedRefs.length > 0, refs: regulatedRefs },
       review: { found: reviewRefs.length > 0, refs: reviewRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

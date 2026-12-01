@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -97,7 +100,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -114,7 +117,7 @@ function detectAgentSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AGENT_RE.test(path) ||
         /\b(agent[\s_-]*charter|autonomous[\s_-]*agent|tool[\s_-]*calling)\b/i.test(
@@ -194,6 +197,7 @@ export function buildAgentBehaviorFeatureFlagsReport(opts: {
   killDisable: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentBehaviorFeatureFlagsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentBehaviorFeatureFlagsReport {
   const notes: string[] = [];
   const flagSignalsPresent =
@@ -245,7 +249,10 @@ export function buildAgentBehaviorFeatureFlagsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.agentSignals && !flagSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -316,7 +323,7 @@ export function buildAgentBehaviorFeatureFlagsReport(opts: {
 export const agentBehaviorFeatureFlagsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const agentSignals = detectAgentSignals(ctx.targetPath, maxFiles);
 
     const flagRefs = collectRefs(
@@ -351,6 +358,7 @@ export const agentBehaviorFeatureFlagsCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

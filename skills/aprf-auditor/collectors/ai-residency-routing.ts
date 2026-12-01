@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -109,7 +112,7 @@ function detectResidencySignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         PATH_RE.test(path) ||
         REGULATED_RE.test(text) ||
@@ -186,6 +189,7 @@ export function buildAiResidencyRoutingReport(opts: {
   signals: AiResidencyRoutingReport["signals"];
   residencySignals: boolean;
   imported: AiResidencyRoutingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiResidencyRoutingReport {
   const notes: string[] = [];
   const policySignalsPresent =
@@ -244,7 +248,10 @@ export function buildAiResidencyRoutingReport(opts: {
     !opts.signals.policy.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -310,7 +317,7 @@ export function buildAiResidencyRoutingReport(opts: {
 export const aiResidencyRoutingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const residencySignals = detectResidencySignals(ctx.targetPath, maxFiles);
 
     const inCtx = (path: string, text: string) =>
@@ -360,6 +367,7 @@ export const aiResidencyRoutingCollector: Collector = {
       },
       residencySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

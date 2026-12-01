@@ -22,6 +22,9 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".txt", ".yml", ".yaml", ".json", ".html", ".pptx"],
   });
   for (const f of files) {
@@ -165,6 +168,7 @@ export function buildAiIncidentTabletopReport(opts: {
   tabletop: { found: boolean; refs: string[] };
   afterAction: { found: boolean; refs: string[] };
   imported: AiIncidentTabletopReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIncidentTabletopReport {
   const notes: string[] = [];
   const tabletopSignalsPresent =
@@ -216,7 +220,10 @@ export function buildAiIncidentTabletopReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!tabletopSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -278,7 +285,7 @@ export function buildAiIncidentTabletopReport(opts: {
 export const aiIncidentTabletopCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const tabletop = collectRefs(
       ctx.targetPath,
@@ -306,6 +313,7 @@ export const aiIncidentTabletopCollector: Collector = {
       tabletop: { found: tabletop.length > 0, refs: tabletop },
       afterAction: { found: afterAction.length > 0, refs: afterAction },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

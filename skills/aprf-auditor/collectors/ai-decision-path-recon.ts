@@ -23,7 +23,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -95,7 +98,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS_DOCS, ".pdf"],
   });
   for (const f of files) {
@@ -167,6 +170,7 @@ export function buildAiDecisionPathReconReport(opts: {
   drill: { found: boolean; refs: string[] };
   samples: { found: boolean; refs: string[] };
   imported: AiDecisionPathReconReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDecisionPathReconReport {
   const notes: string[] = [];
   const reconSignalsPresent =
@@ -221,7 +225,10 @@ export function buildAiDecisionPathReconReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!reconSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -288,7 +295,7 @@ export function buildAiDecisionPathReconReport(opts: {
 export const aiDecisionPathReconCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const procedureRefs = collectRefs(
       ctx.targetPath,
@@ -319,6 +326,7 @@ export const aiDecisionPathReconCollector: Collector = {
       drill: { found: drillRefs.length > 0, refs: drillRefs },
       samples: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

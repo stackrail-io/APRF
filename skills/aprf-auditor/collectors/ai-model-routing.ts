@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -88,7 +91,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -105,7 +108,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -196,6 +199,7 @@ export function buildAiModelRoutingReport(opts: {
   evals: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiModelRoutingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiModelRoutingReport {
   const notes: string[] = [];
   const routingPresent =
@@ -261,7 +265,10 @@ export function buildAiModelRoutingReport(opts: {
     !opts.evals.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -328,7 +335,7 @@ export function buildAiModelRoutingReport(opts: {
 export const aiModelRoutingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const routingRefs = collectRefs(
@@ -365,6 +372,7 @@ export const aiModelRoutingCollector: Collector = {
       evals: { found: evalRefs.length > 0, refs: evalRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

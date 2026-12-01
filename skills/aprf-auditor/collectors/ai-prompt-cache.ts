@@ -20,7 +20,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -86,7 +89,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".tf"],
   });
   for (const f of files) {
@@ -103,7 +106,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -192,6 +195,7 @@ export function buildAiPromptCacheReport(opts: {
   exclusions: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiPromptCacheReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiPromptCacheReport {
   const notes: string[] = [];
   const cacheConfigPresent =
@@ -264,7 +268,10 @@ export function buildAiPromptCacheReport(opts: {
     !opts.exclusions.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -333,7 +340,7 @@ export function buildAiPromptCacheReport(opts: {
 export const aiPromptCacheCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const cacheRefs = collectRefs(
@@ -369,6 +376,7 @@ export const aiPromptCacheCollector: Collector = {
       exclusions: { found: exclusionRefs.length > 0, refs: exclusionRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

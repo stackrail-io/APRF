@@ -22,7 +22,10 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -93,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS, ".pdf"],
   });
   for (const f of files) {
@@ -165,6 +168,7 @@ export function buildAiFallbackEvalReport(opts: {
   exercise: { found: boolean; refs: string[] };
   eval: { found: boolean; refs: string[] };
   imported: AiFallbackEvalReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiFallbackEvalReport {
   const notes: string[] = [];
   const fallbackSignalsPresent =
@@ -214,7 +218,10 @@ export function buildAiFallbackEvalReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!fallbackSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -279,7 +286,7 @@ export function buildAiFallbackEvalReport(opts: {
 export const aiFallbackEvalCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
 
     const fallbackRefs = collectRefs(
       ctx.targetPath,
@@ -312,6 +319,7 @@ export const aiFallbackEvalCollector: Collector = {
       exercise: { found: exerciseRefs.length > 0, refs: exerciseRefs },
       eval: { found: evalRefs.length > 0, refs: evalRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));
