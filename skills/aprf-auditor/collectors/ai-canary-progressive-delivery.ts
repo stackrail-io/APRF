@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -185,6 +187,7 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
   rollbackCriteria: { found: boolean; refs: string[] };
   aiChangeSignals: boolean;
   imported: AiCanaryProgressiveDeliveryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCanaryProgressiveDeliveryReport {
   const notes: string[] = [];
   const canarySignalsPresent =
@@ -254,7 +257,10 @@ export function buildAiCanaryProgressiveDeliveryReport(opts: {
     !canarySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -359,6 +365,7 @@ export const aiCanaryProgressiveDeliveryCollector: Collector = {
       },
       aiChangeSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

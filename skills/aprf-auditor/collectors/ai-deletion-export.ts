@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -200,6 +202,7 @@ export function buildAiDeletionExportReport(opts: {
   signals: AiDeletionExportReport["signals"];
   deletionSignals: boolean;
   imported: AiDeletionExportReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDeletionExportReport {
   const notes: string[] = [];
   const procedureSignalsPresent =
@@ -261,7 +264,10 @@ export function buildAiDeletionExportReport(opts: {
     !opts.signals.procedure.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -381,6 +387,7 @@ export const aiDeletionExportCollector: Collector = {
       },
       deletionSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -226,6 +228,7 @@ export function buildAgentSandboxSimReport(opts: {
   promotionGates: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentSandboxSimReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentSandboxSimReport {
   const notes: string[] = [];
   const sandboxEnvPresent = opts.sandboxEnv.found;
@@ -278,7 +281,10 @@ export function buildAgentSandboxSimReport(opts: {
         opts.imported.daysBeforeRelease > 30));
 
   if (!opts.agentSignals && !sandboxEnvPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -376,6 +382,7 @@ export const agentSandboxSimCollector: Collector = {
       promotionGates: { found: gateRefs.length > 0, refs: gateRefs },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

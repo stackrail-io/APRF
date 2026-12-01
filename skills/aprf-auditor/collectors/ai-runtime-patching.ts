@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -192,6 +194,7 @@ export function buildAiRuntimePatchingReport(opts: {
   cveOrAgeScan: { found: boolean; refs: string[] };
   waivers: { found: boolean; refs: string[] };
   imported: AiRuntimePatchingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRuntimePatchingReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -278,7 +281,10 @@ export function buildAiRuntimePatchingReport(opts: {
     opts.imported.productionAiRuntimeEnvironmentsPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     infM2Satisfied = null;
     notes.push(
       "Imported productionAiRuntimeEnvironmentsPresent=false — INF-M2 NOT_APPLICABLE.",
@@ -428,6 +434,7 @@ export const aiRuntimePatchingCollector: Collector = {
         cveOrAgeScan: { found: cveRefs.length > 0, refs: cveRefs },
         waivers: { found: waiverRefs.length > 0, refs: waiverRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(slaRefs.length ||

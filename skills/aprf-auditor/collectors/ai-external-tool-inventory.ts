@@ -13,7 +13,8 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap } from "./lib/fs.ts";
+import { ensureDir, listImportFiles, readText, redact, walkCap   walkTruncatedSinceCap,
+  absentSurfaceStatus,} from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -132,6 +133,7 @@ export function buildAiExternalToolInventoryReport(opts: {
   toolRegistry: { found: boolean; refs: string[] };
   versionPin: { found: boolean; refs: string[] };
   imported: AiExternalToolInventoryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExternalToolInventoryReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -202,7 +204,10 @@ export function buildAiExternalToolInventoryReport(opts: {
       "Imported evidence shows incomplete pin/owner/review coverage or unpinned latest/floating entries — SCI-M2 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sciM2Satisfied = null;
     notes.push(
       "Imported productionAiExternalToolsOrIntegrationsPresent=false — SCI-M2 NOT_APPLICABLE.",
@@ -303,6 +308,7 @@ export const aiExternalToolInventoryCollector: Collector = {
       toolRegistry: { found: regRefs.length > 0, refs: regRefs },
       versionPin: { found: pinRefs.length > 0, refs: pinRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

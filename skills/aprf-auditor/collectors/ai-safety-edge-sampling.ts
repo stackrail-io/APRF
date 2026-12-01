@@ -24,6 +24,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -173,6 +175,7 @@ export function buildAiSafetyEdgeSamplingReport(opts: {
   cadence: { found: boolean; refs: string[] };
   backlog: { found: boolean; refs: string[] };
   imported: AiSafetyEdgeSamplingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSafetyEdgeSamplingReport {
   const notes: string[] = [];
   const samplingSignalsPresent =
@@ -224,7 +227,10 @@ export function buildAiSafetyEdgeSamplingReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!samplingSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     safR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -331,6 +337,7 @@ export const aiSafetyEdgeSamplingCollector: Collector = {
       cadence: { found: cadenceRefs.length > 0, refs: cadenceRefs },
       backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

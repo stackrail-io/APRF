@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -194,6 +196,7 @@ export function buildAiDegradedModeReport(opts: {
   failoverTest: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiDegradedModeReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDegradedModeReport {
   const notes: string[] = [];
   const degradedSignalsPresent =
@@ -255,7 +258,10 @@ export function buildAiDegradedModeReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !degradedSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -376,6 +382,7 @@ export const aiDegradedModeCollector: Collector = {
       },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

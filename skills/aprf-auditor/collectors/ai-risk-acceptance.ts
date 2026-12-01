@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -217,6 +219,7 @@ export function buildAiRiskAcceptanceReport(opts: {
   signals: AiRiskAcceptanceReport["signals"];
   riskContextSignals: boolean;
   imported: AiRiskAcceptanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRiskAcceptanceReport {
   const notes: string[] = [];
   const riskSignalsPresent =
@@ -277,7 +280,10 @@ export function buildAiRiskAcceptanceReport(opts: {
     !riskSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     orgR4Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -390,6 +396,7 @@ export const aiRiskAcceptanceCollector: Collector = {
       },
       riskContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

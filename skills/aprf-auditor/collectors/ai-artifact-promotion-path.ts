@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -200,6 +202,7 @@ export function buildAiArtifactPromotionPathReport(opts: {
   hotEditPolicy: { found: boolean; refs: string[] };
   aiArtifactSignals: boolean;
   imported: AiArtifactPromotionPathReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiArtifactPromotionPathReport {
   const notes: string[] = [];
   const promotionSignalsPresent =
@@ -257,7 +260,10 @@ export function buildAiArtifactPromotionPathReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiArtifactSignals && !promotionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -393,6 +399,7 @@ export const aiArtifactPromotionPathCollector: Collector = {
       hotEditPolicy: { found: hotEditRefs.length > 0, refs: hotEditRefs },
       aiArtifactSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

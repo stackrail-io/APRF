@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildAgentRoleMatrixReport(opts: {
   roleMatrix: { found: boolean; refs: string[] };
   accessReview: { found: boolean; refs: string[] };
   imported: AgentRoleMatrixReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentRoleMatrixReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -269,11 +272,16 @@ export function buildAgentRoleMatrixReport(opts: {
     opts.imported.productionAgentOrAutomationIdentitiesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
-    authzM3Satisfied = null;
-    notes.push(
-      "Imported productionAgentOrAutomationIdentitiesPresent=false — AUTHZ-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    authzM3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported productionAgentOrAutomationIdentitiesPresent=false — AUTHZ-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAgentOrAutomationIdentitiesPresent === false &&
     surfaceProvedForNaOverride
@@ -388,6 +396,7 @@ export const agentRoleMatrixCollector: Collector = {
       roleMatrix: { found: matrixRefs.length > 0, refs: matrixRefs },
       accessReview: { found: reviewRefs.length > 0, refs: reviewRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

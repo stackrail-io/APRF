@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -165,6 +167,7 @@ export function buildAiChaosDependencyReport(opts: {
   aiDependency: { found: boolean; refs: string[] };
   afterAction: { found: boolean; refs: string[] };
   imported: AiChaosDependencyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiChaosDependencyReport {
   const notes: string[] = [];
   const chaosSignalsPresent =
@@ -220,7 +223,10 @@ export function buildAiChaosDependencyReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!chaosSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR5Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -323,6 +329,7 @@ export const aiChaosDependencyCollector: Collector = {
         refs: afterActionRefs,
       },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

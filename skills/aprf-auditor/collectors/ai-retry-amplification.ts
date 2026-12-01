@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -201,6 +203,7 @@ export function buildAiRetryAmplificationReport(opts: {
   ampTests: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiRetryAmplificationReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRetryAmplificationReport {
   const notes: string[] = [];
   const retryOrLoopPresent =
@@ -268,7 +271,10 @@ export function buildAiRetryAmplificationReport(opts: {
     !opts.ampTests.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -382,6 +388,7 @@ export const aiRetryAmplificationCollector: Collector = {
       ampTests: { found: ampRefs.length > 0, refs: ampRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

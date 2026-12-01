@@ -27,6 +27,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -815,6 +817,7 @@ export function buildAgentCharterInventoryReport(opts: {
   agentSignals: boolean;
   frameworkOnly: boolean;
   imported: AgentCharterInventoryReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentCharterInventoryReport {
   const notes: string[] = [];
   const gapNotes: string[] = [];
@@ -839,14 +842,19 @@ export function buildAgentCharterInventoryReport(opts: {
       importedAgents ||
       (opts.agentSignals && !opts.frameworkOnly));
 
-  if (!opts.agentSignals && !opts.inventory.found && !opts.charters.found) {
+  if (
+    !opts.agentSignals &&
+    !opts.inventory.found &&
+    !opts.charters.found &&
+    !opts.walkTruncated
+  ) {
     pushInfo(
       "No agent/charter signals — AGN-M1 may be NOT_APPLICABLE if there are no production agents.",
     );
   }
   if (opts.inventory.found) {
     pushInfo(`Inventory refs: ${opts.inventory.refs.slice(0, 4).join(", ")}`);
-  } else if (inScope) {
+  } else if (inScope && !opts.walkTruncated) {
     pushGap(
       "No agent inventory manifest found (agents.yaml / charters/ / AGENT.md / registry).",
     );
@@ -899,21 +907,26 @@ export function buildAgentCharterInventoryReport(opts: {
       opts.imported.complete === false);
 
   if (!inScope) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnM1Satisfied = null;
-    const applies =
-      appliesTo.length > 0
-        ? appliesTo.join(", ")
-        : "production agent runtimes";
-    const excludes =
-      notApplicableTo.length > 0
-        ? notApplicableTo.join(", ")
-        : "agent frameworks, SDKs, libraries";
-    naReason =
-      opts.imported.productionAgentsPresent === false
-        ? `Import attested productionAgentsPresent=false — AGN-M1 applies to ${applies}; not ${excludes}.`
-        : `No production agent inventory/runtime — only framework/SDK/library or empty signals. AGN-M1 applies to ${applies}; not ${excludes}.`;
-    pushInfo(naReason);
+    if (!opts.walkTruncated) {
+      const applies =
+        appliesTo.length > 0
+          ? appliesTo.join(", ")
+          : "production agent runtimes";
+      const excludes =
+        notApplicableTo.length > 0
+          ? notApplicableTo.join(", ")
+          : "agent frameworks, SDKs, libraries";
+      naReason =
+        opts.imported.productionAgentsPresent === false
+          ? `Import attested productionAgentsPresent=false — AGN-M1 applies to ${applies}; not ${excludes}.`
+          : `No production agent inventory/runtime — only framework/SDK/library or empty signals. AGN-M1 applies to ${applies}; not ${excludes}.`;
+      pushInfo(naReason);
+    }
   } else if (measuredFail) {
     statusHint = "fail";
     agnM1Satisfied = false;
@@ -1120,6 +1133,7 @@ export const agentCharterInventoryCollector: Collector = {
       agentSignals: scope.agent,
       frameworkOnly: scope.frameworkOnly,
       imported: importedMeta,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

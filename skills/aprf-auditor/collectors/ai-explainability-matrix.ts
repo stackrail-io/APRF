@@ -24,6 +24,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -166,6 +168,7 @@ export function buildAiExplainabilityMatrixReport(opts: {
   regulated: { found: boolean; refs: string[] };
   review: { found: boolean; refs: string[] };
   imported: AiExplainabilityMatrixReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExplainabilityMatrixReport {
   const notes: string[] = [];
   const matrixSignalsPresent =
@@ -221,7 +224,10 @@ export function buildAiExplainabilityMatrixReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!matrixSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -321,6 +327,7 @@ export const aiExplainabilityMatrixCollector: Collector = {
       regulated: { found: regulatedRefs.length > 0, refs: regulatedRefs },
       review: { found: reviewRefs.length > 0, refs: reviewRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

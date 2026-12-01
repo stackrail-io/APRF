@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -166,6 +168,7 @@ export function buildAiIncidentTabletopReport(opts: {
   tabletop: { found: boolean; refs: string[] };
   afterAction: { found: boolean; refs: string[] };
   imported: AiIncidentTabletopReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIncidentTabletopReport {
   const notes: string[] = [];
   const tabletopSignalsPresent =
@@ -217,7 +220,10 @@ export function buildAiIncidentTabletopReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!tabletopSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -307,6 +313,7 @@ export const aiIncidentTabletopCollector: Collector = {
       tabletop: { found: tabletop.length > 0, refs: tabletop },
       afterAction: { found: afterAction.length > 0, refs: afterAction },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -168,6 +170,7 @@ export function buildAiDecisionPathReconReport(opts: {
   drill: { found: boolean; refs: string[] };
   samples: { found: boolean; refs: string[] };
   imported: AiDecisionPathReconReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDecisionPathReconReport {
   const notes: string[] = [];
   const reconSignalsPresent =
@@ -222,7 +225,10 @@ export function buildAiDecisionPathReconReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!reconSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -320,6 +326,7 @@ export const aiDecisionPathReconCollector: Collector = {
       drill: { found: drillRefs.length > 0, refs: drillRefs },
       samples: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

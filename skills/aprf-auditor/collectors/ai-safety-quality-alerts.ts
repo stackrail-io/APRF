@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -170,6 +172,7 @@ export function buildAiSafetyQualityAlertsReport(opts: {
   safetyQuality: { found: boolean; refs: string[] };
   paging: { found: boolean; refs: string[] };
   imported: AiSafetyQualityAlertsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSafetyQualityAlertsReport {
   const notes: string[] = [];
   const alertSignalsPresent =
@@ -224,7 +227,10 @@ export function buildAiSafetyQualityAlertsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!alertSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -319,6 +325,7 @@ export const aiSafetyQualityAlertsCollector: Collector = {
       },
       paging: { found: paging.length > 0, refs: paging },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

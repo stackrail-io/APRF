@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -165,6 +167,7 @@ export function buildAiContinuityDrillReport(opts: {
   providerLoss: { found: boolean; refs: string[] };
   report: { found: boolean; refs: string[] };
   imported: AiContinuityDrillReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiContinuityDrillReport {
   const notes: string[] = [];
   const drillSignalsPresent =
@@ -216,7 +219,10 @@ export function buildAiContinuityDrillReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!drillSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -315,6 +321,7 @@ export const aiContinuityDrillCollector: Collector = {
       },
       report: { found: reportRefs.length > 0, refs: reportRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -235,6 +237,7 @@ export function buildAiDomainOwnershipReport(opts: {
   signals: AiDomainOwnershipReport["signals"];
   ownershipContextSignals: boolean;
   imported: AiDomainOwnershipReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDomainOwnershipReport {
   const notes: string[] = [];
   const ownershipSignalsPresent =
@@ -299,7 +302,10 @@ export function buildAiDomainOwnershipReport(opts: {
     !ownershipSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     orgR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -412,6 +418,7 @@ export const aiDomainOwnershipCollector: Collector = {
       },
       ownershipContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

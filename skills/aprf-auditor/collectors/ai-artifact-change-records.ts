@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -186,6 +188,7 @@ export function buildAiArtifactChangeRecordsReport(opts: {
   whoWhatWhen: { found: boolean; refs: string[] };
   aiArtifactSignals: boolean;
   imported: AiArtifactChangeRecordsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiArtifactChangeRecordsReport {
   const notes: string[] = [];
   const changeRecordSignalsPresent =
@@ -245,7 +248,10 @@ export function buildAiArtifactChangeRecordsReport(opts: {
     !changeRecordSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -343,6 +349,7 @@ export const aiArtifactChangeRecordsCollector: Collector = {
       },
       aiArtifactSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

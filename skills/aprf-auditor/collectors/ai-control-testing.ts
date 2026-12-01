@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -217,6 +219,7 @@ export function buildAiControlTestingReport(opts: {
   signals: AiControlTestingReport["signals"];
   complianceSignals: boolean;
   imported: AiControlTestingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiControlTestingReport {
   const notes: string[] = [];
   const testingSignalsPresent =
@@ -284,7 +287,10 @@ export function buildAiControlTestingReport(opts: {
     !testingSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -399,6 +405,7 @@ export const aiControlTestingCollector: Collector = {
       },
       complianceSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

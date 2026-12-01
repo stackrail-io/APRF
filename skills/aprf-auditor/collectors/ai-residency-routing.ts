@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -187,6 +189,7 @@ export function buildAiResidencyRoutingReport(opts: {
   signals: AiResidencyRoutingReport["signals"];
   residencySignals: boolean;
   imported: AiResidencyRoutingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiResidencyRoutingReport {
   const notes: string[] = [];
   const policySignalsPresent =
@@ -245,7 +248,10 @@ export function buildAiResidencyRoutingReport(opts: {
     !opts.signals.policy.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -361,6 +367,7 @@ export const aiResidencyRoutingCollector: Collector = {
       },
       residencySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

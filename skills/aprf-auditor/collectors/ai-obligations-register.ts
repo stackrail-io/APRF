@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -234,6 +236,7 @@ export function buildAiObligationsRegisterReport(opts: {
   signals: AiObligationsRegisterReport["signals"];
   complianceSignals: boolean;
   imported: AiObligationsRegisterReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiObligationsRegisterReport {
   const notes: string[] = [];
   const obligationSignalsPresent =
@@ -300,7 +303,10 @@ export function buildAiObligationsRegisterReport(opts: {
     !obligationSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -412,6 +418,7 @@ export const aiObligationsRegisterCollector: Collector = {
       },
       complianceSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

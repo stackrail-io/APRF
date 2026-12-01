@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -193,6 +195,7 @@ export function buildAiPromptCacheReport(opts: {
   exclusions: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiPromptCacheReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiPromptCacheReport {
   const notes: string[] = [];
   const cacheConfigPresent =
@@ -265,7 +268,10 @@ export function buildAiPromptCacheReport(opts: {
     !opts.exclusions.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -370,6 +376,7 @@ export const aiPromptCacheCollector: Collector = {
       exclusions: { found: exclusionRefs.length > 0, refs: exclusionRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

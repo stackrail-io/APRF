@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -199,6 +201,7 @@ export function buildAiIacCisPolicyReport(opts: {
   cisPolicyScanConfig: { found: boolean; refs: string[] };
   ciApplyOrPrWiring: { found: boolean; refs: string[] };
   imported: AiIacCisPolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIacCisPolicyReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -290,7 +293,10 @@ export function buildAiIacCisPolicyReport(opts: {
     opts.imported.productionAiInfrastructurePresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     infR3Satisfied = null;
     notes.push(
       "Imported productionAiInfrastructurePresent=false — INF-R3 NOT_APPLICABLE (organization manages no production AI infrastructure).",
@@ -454,6 +460,7 @@ export const aiIacCisPolicyCollector: Collector = {
         cisPolicyScanConfig: { found: policyRefs.length > 0, refs: policyRefs },
         ciApplyOrPrWiring: { found: ciRefs.length > 0, refs: ciRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(iacRefs.length ||

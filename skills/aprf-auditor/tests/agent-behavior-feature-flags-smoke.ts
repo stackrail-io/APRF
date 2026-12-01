@@ -140,6 +140,40 @@ async function main() {
       );
     }
 
+    const t5 = join(root, "t5");
+    mkdirSync(join(t5, "pad"), { recursive: true });
+    mkdirSync(join(t5, "z"), { recursive: true });
+    for (let i = 0; i < 120; i++) {
+      writeFileSync(join(t5, "pad", `f${String(i).padStart(4, "0")}.ts`), "x\n");
+    }
+    writeFileSync(join(t5, "z", "agent.ts"), "const kind = 'autonomous agent';\n");
+    const r5 = await agentBehaviorFeatureFlagsCollector.collect({
+      targetPath: t5,
+      outputDir: join(root, "o5"),
+      assessedAt: new Date(),
+      gitCommit: undefined,
+      live: false,
+      maxFiles: 100,
+    } as CollectorContext).then(() =>
+      JSON.parse(
+        readFileSync(
+          join(
+            root,
+            "o5",
+            "imports",
+            "agent-behavior-feature-flags",
+            "agent-behavior-feature-flags-report.json",
+          ),
+          "utf8",
+        ),
+      ) as AgentBehaviorFeatureFlagsReport,
+    );
+    if (r5.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `truncated walk must not N/A: ${JSON.stringify(r5.summary)}`,
+      );
+    }
+
     console.log("agent-behavior-feature-flags smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

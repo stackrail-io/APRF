@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -229,6 +231,7 @@ export function buildAgentRaciOwnershipReport(opts: {
   roleSignals: AgentRaciOwnershipReport["roleSignals"];
   agentSignals: boolean;
   imported: AgentRaciOwnershipReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentRaciOwnershipReport {
   const notes: string[] = [];
   const raciPresent = opts.raciRegister.found;
@@ -284,7 +287,10 @@ export function buildAgentRaciOwnershipReport(opts: {
       opts.imported.coversAllProductionIds === false);
 
   if (!opts.agentSignals && !raciPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -395,6 +401,7 @@ export const agentRaciOwnershipCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

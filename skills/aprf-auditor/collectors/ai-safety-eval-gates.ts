@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -177,6 +179,7 @@ export function buildAiSafetyEvalGatesReport(opts: {
   gate: { found: boolean; refs: string[] };
   waiver: { found: boolean; refs: string[] };
   imported: AiSafetyEvalGatesReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSafetyEvalGatesReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -235,7 +238,10 @@ export function buildAiSafetyEvalGatesReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!gateSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     safM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -344,6 +350,7 @@ export const aiSafetyEvalGatesCollector: Collector = {
       gate: { found: gateRefs.length > 0, refs: gateRefs },
       waiver: { found: waiverRefs.length > 0, refs: waiverRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

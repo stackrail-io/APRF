@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -215,6 +217,7 @@ export function buildAiAcceptableUsePolicyReport(opts: {
   signals: AiAcceptableUsePolicyReport["signals"];
   policyContextSignals: boolean;
   imported: AiAcceptableUsePolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiAcceptableUsePolicyReport {
   const notes: string[] = [];
   const policySignalsPresent =
@@ -282,7 +285,10 @@ export function buildAiAcceptableUsePolicyReport(opts: {
     !policySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     orgM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -404,6 +410,7 @@ export const aiAcceptableUsePolicyCollector: Collector = {
       },
       policyContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

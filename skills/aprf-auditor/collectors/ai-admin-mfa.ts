@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -200,6 +202,7 @@ export function buildAiAdminMfaReport(opts: {
   breakGlass: { found: boolean; refs: string[] };
   monitoring: { found: boolean; refs: string[] };
   imported: AiAdminMfaReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiAdminMfaReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -291,11 +294,16 @@ export function buildAiAdminMfaReport(opts: {
   }
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
-    authnM3Satisfied = null;
-    notes.push(
-      "Imported aiControlPlaneAdminAccessPresent=false — AUTHN-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    authnM3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported aiControlPlaneAdminAccessPresent=false — AUTHN-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (!gateSignalsPresent && !opts.imported.found) {
     statusHint = "not_demonstrated";
     authnM3Satisfied = null;
@@ -407,6 +415,7 @@ export const aiAdminMfaCollector: Collector = {
       breakGlass: { found: breakGlassRefs.length > 0, refs: breakGlassRefs },
       monitoring: { found: monitoringRefs.length > 0, refs: monitoringRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

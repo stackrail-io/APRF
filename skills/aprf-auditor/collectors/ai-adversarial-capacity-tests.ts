@@ -26,6 +26,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildAiAdversarialCapacityTestsReport(opts: {
   agentLoop: { found: boolean; refs: string[] };
   sloConcurrency: { found: boolean; refs: string[] };
   imported: AiAdversarialCapacityTestsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiAdversarialCapacityTestsReport {
   const notes: string[] = [];
   const capacitySignalsPresent =
@@ -255,7 +258,10 @@ export function buildAiAdversarialCapacityTestsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!capacitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -373,6 +379,7 @@ export const aiAdversarialCapacityTestsCollector: Collector = {
         refs: sloConcurrency,
       },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

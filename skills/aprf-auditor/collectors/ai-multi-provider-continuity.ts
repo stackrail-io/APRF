@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -157,6 +159,7 @@ export function buildAiMultiProviderContinuityReport(opts: {
   contract: { found: boolean; refs: string[] };
   failoverTest: { found: boolean; refs: string[] };
   imported: AiMultiProviderContinuityReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiMultiProviderContinuityReport {
   const notes: string[] = [];
   const continuitySignalsPresent =
@@ -210,7 +213,10 @@ export function buildAiMultiProviderContinuityReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!continuitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR7Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -311,6 +317,7 @@ export const aiMultiProviderContinuityCollector: Collector = {
       contract: { found: contractRefs.length > 0, refs: contractRefs },
       failoverTest: { found: failoverRefs.length > 0, refs: failoverRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

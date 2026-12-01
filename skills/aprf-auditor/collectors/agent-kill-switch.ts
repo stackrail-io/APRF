@@ -26,6 +26,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -264,6 +266,7 @@ export function buildAgentKillSwitchReport(opts: {
   testSignals: AgentKillSwitchReport["testSignals"];
   agentSignals: boolean;
   imported: AgentKillSwitchReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentKillSwitchReport {
   const notes: string[] = [];
   const killApiPresent = opts.killApi.found;
@@ -331,7 +334,10 @@ export function buildAgentKillSwitchReport(opts: {
       opts.imported.architectureReviewOk === false);
 
   if (!opts.agentSignals && !killApiPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -508,6 +514,7 @@ export const agentKillSwitchCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

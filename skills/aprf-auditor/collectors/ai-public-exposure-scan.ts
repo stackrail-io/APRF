@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -198,6 +200,7 @@ export function buildAiPublicExposureScanReport(opts: {
   edgeAuth: { found: boolean; refs: string[] };
   cspmScan: { found: boolean; refs: string[] };
   imported: AiPublicExposureScanReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiPublicExposureScanReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -288,7 +291,10 @@ export function buildAiPublicExposureScanReport(opts: {
     opts.imported.aiDataStoresOrControlPlanesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     infM1Satisfied = null;
     notes.push(
       "Imported aiDataStoresOrControlPlanesPresent=false — INF-M1 NOT_APPLICABLE.",
@@ -441,6 +447,7 @@ export const aiPublicExposureScanCollector: Collector = {
         edgeAuth: { found: edgeAuthRefs.length > 0, refs: edgeAuthRefs },
         cspmScan: { found: cspmRefs.length > 0, refs: cspmRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(dataStoreRefs.length ||

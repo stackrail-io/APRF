@@ -12,7 +12,8 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap } from "./lib/fs.ts";
+import { ensureDir, listImportFiles, readText, redact, walkCap   walkTruncatedSinceCap,
+  absentSurfaceStatus,} from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -139,6 +140,7 @@ export function buildAiDeployPolicyEnforcementReport(opts: {
   deployPolicy: { found: boolean; refs: string[] };
   cloudGate: { found: boolean; refs: string[] };
   imported: AiDeployPolicyEnforcementReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDeployPolicyEnforcementReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -206,7 +208,10 @@ export function buildAiDeployPolicyEnforcementReport(opts: {
       "Imported evidence shows missing deploy policy or incomplete unsigned/unapproved/revoked blocks — SCI-M4 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sciM4Satisfied = null;
     notes.push(
       "Imported productionAiArtifactsDeployed=false — SCI-M4 NOT_APPLICABLE.",
@@ -287,6 +292,7 @@ export const aiDeployPolicyEnforcementCollector: Collector = {
       deployPolicy: { found: policyRefs.length > 0, refs: policyRefs },
       cloudGate: { found: cloudRefs.length > 0, refs: cloudRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

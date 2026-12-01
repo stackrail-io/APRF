@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -174,6 +176,7 @@ export function buildAiOpsMetricsReport(opts: {
   quality: { found: boolean; refs: string[] };
   exporter: { found: boolean; refs: string[] };
   imported: AiOpsMetricsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiOpsMetricsReport {
   const notes: string[] = [];
   const metricsSignalsPresent =
@@ -223,7 +226,10 @@ export function buildAiOpsMetricsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!metricsSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -331,6 +337,7 @@ export const aiOpsMetricsCollector: Collector = {
       quality: { found: quality.length > 0, refs: quality },
       exporter: { found: exporter.length > 0, refs: exporter },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -19,6 +19,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -163,6 +165,7 @@ export function buildAiOrgAprfSamplingReport(opts: {
   signals: AiOrgAprfSamplingReport["signals"];
   contextSignals: boolean;
   imported: AiOrgAprfSamplingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiOrgAprfSamplingReport {
   const notes: string[] = [];
   const samplingSignalsPresent =
@@ -210,7 +213,10 @@ export function buildAiOrgAprfSamplingReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
   if (!opts.contextSignals && !samplingSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
   } else if (measuredFail) {
     statusHint = "fail";
     orgR5Satisfied = false;
@@ -237,6 +243,8 @@ export function buildAiOrgAprfSamplingReport(opts: {
         );
       }
     }
+  } else {
+    statusHint = "not_demonstrated";
   }
   return {
     schemaVersion: "0.2.0",
@@ -284,6 +292,7 @@ export const aiOrgAprfSamplingCollector: Collector = {
       },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
     ensureDir(join(ctx.outputDir, "imports", PLUGIN_ID));
     writeFileSync(

@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -198,6 +200,7 @@ export function buildAiExfilDetectionReport(opts: {
   sensitiveAi: { found: boolean; refs: string[] };
   validation: { found: boolean; refs: string[] };
   imported: AiExfilDetectionReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExfilDetectionReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -265,11 +268,16 @@ export function buildAiExfilDetectionReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
-    secR3Satisfied = null;
-    notes.push(
-      "Imported sensitiveAiContextsPresent=false — SEC-R3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    secR3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported sensitiveAiContextsPresent=false — SEC-R3 NOT_APPLICABLE.",
+      );
+    }
   } else if (!gateSignalsPresent && !opts.imported.found) {
     statusHint = "not_demonstrated";
     secR3Satisfied = null;
@@ -378,6 +386,7 @@ export const aiExfilDetectionCollector: Collector = {
       sensitiveAi: { found: sensitiveRefs.length > 0, refs: sensitiveRefs },
       validation: { found: validationRefs.length > 0, refs: validationRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

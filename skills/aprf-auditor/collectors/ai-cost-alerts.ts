@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -209,6 +211,7 @@ export function buildAiCostAlertsReport(opts: {
   dashboards: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiCostAlertsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCostAlertsReport {
   const notes: string[] = [];
   const bothFromRepo = opts.budgetBurn.found && opts.anomaly.found;
@@ -268,7 +271,10 @@ export function buildAiCostAlertsReport(opts: {
     !opts.dashboards.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -382,6 +388,7 @@ export const aiCostAlertsCollector: Collector = {
       dashboards: { found: dashboardRefs.length > 0, refs: dashboardRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

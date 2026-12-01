@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -210,6 +212,7 @@ export function buildAgentGoalPolicyReport(opts: {
   denyTests: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentGoalPolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentGoalPolicyReport {
   const notes: string[] = [];
   const policyPresent = opts.policy.found;
@@ -262,7 +265,10 @@ export function buildAgentGoalPolicyReport(opts: {
       opts.imported.rulesHaveOwner === false);
 
   if (!opts.agentSignals && !policyPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -370,6 +376,7 @@ export const agentGoalPolicyCollector: Collector = {
       denyTests: { found: denyRefs.length > 0, refs: denyRefs },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -17,6 +17,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -150,6 +152,7 @@ export function buildAiImprovementBacklogReport(opts: {
   signals: AiImprovementBacklogReport["signals"];
   contextSignals: boolean;
   imported: AiImprovementBacklogReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiImprovementBacklogReport {
   const notes: string[] = [];
   const backlogSignalsPresent =
@@ -194,7 +197,10 @@ export function buildAiImprovementBacklogReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
   if (!opts.contextSignals && !backlogSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
   } else if (measuredFail) {
     statusHint = "fail";
     orgR3Satisfied = false;
@@ -222,6 +228,8 @@ export function buildAiImprovementBacklogReport(opts: {
         );
       }
     }
+  } else if (opts.contextSignals) {
+    statusHint = "not_demonstrated";
   }
   return {
     schemaVersion: "0.2.0",
@@ -269,6 +277,7 @@ export const aiImprovementBacklogCollector: Collector = {
       },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
     ensureDir(join(ctx.outputDir, "imports", PLUGIN_ID));
     writeFileSync(

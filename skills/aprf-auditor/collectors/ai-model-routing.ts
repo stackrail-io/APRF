@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildAiModelRoutingReport(opts: {
   evals: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiModelRoutingReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiModelRoutingReport {
   const notes: string[] = [];
   const routingPresent =
@@ -262,7 +265,10 @@ export function buildAiModelRoutingReport(opts: {
     !opts.evals.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -366,6 +372,7 @@ export const aiModelRoutingCollector: Collector = {
       evals: { found: evalRefs.length > 0, refs: evalRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

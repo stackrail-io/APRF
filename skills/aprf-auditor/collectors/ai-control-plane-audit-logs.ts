@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -183,6 +185,7 @@ export function buildAiControlPlaneAuditLogsReport(opts: {
   signals: AiControlPlaneAuditLogsReport["signals"];
   controlPlaneSignals: boolean;
   imported: AiControlPlaneAuditLogsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiControlPlaneAuditLogsReport {
   const notes: string[] = [];
   const auditSignalsPresent =
@@ -255,7 +258,10 @@ export function buildAiControlPlaneAuditLogsReport(opts: {
     !auditSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -373,6 +379,7 @@ export const aiControlPlaneAuditLogsCollector: Collector = {
       },
       controlPlaneSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -253,6 +255,7 @@ export function buildAiIndependentAssessmentReport(opts: {
   signals: AiIndependentAssessmentReport["signals"];
   assessmentContextSignals: boolean;
   imported: AiIndependentAssessmentReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiIndependentAssessmentReport {
   const notes: string[] = [];
   const assessmentSignalsPresent =
@@ -324,7 +327,10 @@ export function buildAiIndependentAssessmentReport(opts: {
     !assessmentSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -441,6 +447,7 @@ export const aiIndependentAssessmentCollector: Collector = {
       },
       assessmentContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -25,6 +25,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -194,6 +196,7 @@ export function buildAiJailbreakHarmRedteamReport(opts: {
   thresholds: { found: boolean; refs: string[] };
   backlog: { found: boolean; refs: string[] };
   imported: AiJailbreakHarmRedteamReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiJailbreakHarmRedteamReport {
   const notes: string[] = [];
   const redteamSignalsPresent =
@@ -253,7 +256,10 @@ export function buildAiJailbreakHarmRedteamReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!redteamSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     safR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -366,6 +372,7 @@ export const aiJailbreakHarmRedteamCollector: Collector = {
       thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
       backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

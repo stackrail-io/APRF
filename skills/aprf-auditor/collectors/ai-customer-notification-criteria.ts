@@ -26,6 +26,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -179,6 +181,7 @@ export function buildAiCustomerNotificationCriteriaReport(opts: {
   criteria: { found: boolean; refs: string[] };
   sample: { found: boolean; refs: string[] };
   imported: AiCustomerNotificationCriteriaReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCustomerNotificationCriteriaReport {
   const notes: string[] = [];
   const notificationSignalsPresent =
@@ -232,7 +235,10 @@ export function buildAiCustomerNotificationCriteriaReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!notificationSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -328,6 +334,7 @@ export const aiCustomerNotificationCriteriaCollector: Collector = {
       criteria: { found: criteria.length > 0, refs: criteria },
       sample: { found: sample.length > 0, refs: sample },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

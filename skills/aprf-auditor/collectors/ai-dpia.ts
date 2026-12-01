@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -232,6 +234,7 @@ export function buildAiDpiaReport(opts: {
   signals: AiDpiaReport["signals"];
   dpiaSignals: boolean;
   imported: AiDpiaReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDpiaReport {
   const notes: string[] = [];
   const assessmentSignalsPresent =
@@ -294,7 +297,10 @@ export function buildAiDpiaReport(opts: {
     !opts.signals.assessments.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -407,6 +413,7 @@ export const aiDpiaCollector: Collector = {
       },
       dpiaSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

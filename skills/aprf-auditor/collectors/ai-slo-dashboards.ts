@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -168,6 +170,7 @@ export function buildAiSloDashboardsReport(opts: {
   burnAlert: { found: boolean; refs: string[] };
   dashboard: { found: boolean; refs: string[] };
   imported: AiSloDashboardsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSloDashboardsReport {
   const notes: string[] = [];
   const sloSignalsPresent =
@@ -219,7 +222,10 @@ export function buildAiSloDashboardsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!sloSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -326,6 +332,7 @@ export const aiSloDashboardsCollector: Collector = {
       burnAlert: { found: burnAlert.length > 0, refs: burnAlert },
       dashboard: { found: dashboard.length > 0, refs: dashboard },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

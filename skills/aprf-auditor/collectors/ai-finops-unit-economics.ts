@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -220,6 +222,7 @@ export function buildAiFinopsUnitEconomicsReport(opts: {
   reviews: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiFinopsUnitEconomicsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiFinopsUnitEconomicsReport {
   const notes: string[] = [];
   const metricsPresent =
@@ -282,7 +285,10 @@ export function buildAiFinopsUnitEconomicsReport(opts: {
     !opts.reviews.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -375,6 +381,7 @@ export const aiFinopsUnitEconomicsCollector: Collector = {
       reviews: { found: reviewRefs.length > 0, refs: reviewRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

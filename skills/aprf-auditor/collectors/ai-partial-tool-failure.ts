@@ -27,6 +27,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -198,6 +200,7 @@ export function buildAiPartialToolFailureReport(opts: {
   testEvidence: { found: boolean; refs: string[] };
   toolAgentSignals: boolean;
   imported: AiPartialToolFailureReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiPartialToolFailureReport {
   const notes: string[] = [];
   const handlingSignalsPresent =
@@ -261,7 +264,10 @@ export function buildAiPartialToolFailureReport(opts: {
     !handlingSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relM3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -373,6 +379,7 @@ export const aiPartialToolFailureCollector: Collector = {
       testEvidence: { found: testRefs.length > 0, refs: testRefs },
       toolAgentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -172,6 +174,7 @@ export function buildAiExplanationHygieneReport(opts: {
   fixtureTest: { found: boolean; refs: string[] };
   sampleScan: { found: boolean; refs: string[] };
   imported: AiExplanationHygieneReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiExplanationHygieneReport {
   const notes: string[] = [];
   const hygieneSignalsPresent =
@@ -236,7 +239,10 @@ export function buildAiExplanationHygieneReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!hygieneSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expM3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -357,6 +363,7 @@ export const aiExplanationHygieneCollector: Collector = {
       fixtureTest: { found: fixtureRefs.length > 0, refs: fixtureRefs },
       sampleScan: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

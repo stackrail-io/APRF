@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildAgentBehaviorFeatureFlagsReport(opts: {
   killDisable: { found: boolean; refs: string[] };
   agentSignals: boolean;
   imported: AgentBehaviorFeatureFlagsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentBehaviorFeatureFlagsReport {
   const notes: string[] = [];
   const flagSignalsPresent =
@@ -246,7 +249,10 @@ export function buildAgentBehaviorFeatureFlagsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.agentSignals && !flagSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -352,6 +358,7 @@ export const agentBehaviorFeatureFlagsCollector: Collector = {
       },
       agentSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -28,6 +28,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -325,6 +327,7 @@ export function buildAbuseInjectionReleaseGateReport(opts: {
   gate: { found: boolean; refs: string[] };
   waiver: { found: boolean; refs: string[] };
   imported: AbuseInjectionReleaseGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): AbuseInjectionReleaseGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -394,11 +397,16 @@ export function buildAbuseInjectionReleaseGateReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
-    secM3Satisfied = null;
-    notes.push(
-      "Imported customerFacingAiReleasesPresent=false — SEC-M3 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    secM3Satisfied = null;
+    if (!opts.walkTruncated) {
+      notes.push(
+        "Imported customerFacingAiReleasesPresent=false — SEC-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (!gateSignalsPresent && !opts.imported.found) {
     statusHint = "not_demonstrated";
     secM3Satisfied = null;
@@ -521,6 +529,7 @@ export const abuseInjectionReleaseGateCollector: Collector = {
       gate: { found: gateRefs.length > 0, refs: gateRefs },
       waiver: { found: waiverRefs.length > 0, refs: waiverRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -196,6 +198,7 @@ export function buildAiCircuitBulkheadReport(opts: {
   trip: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiCircuitBulkheadReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiCircuitBulkheadReport {
   const notes: string[] = [];
   const isolationSignalsPresent =
@@ -245,7 +248,10 @@ export function buildAiCircuitBulkheadReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !isolationSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -365,6 +371,7 @@ export const aiCircuitBulkheadCollector: Collector = {
       trip: { found: tripRefs.length > 0, refs: tripRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

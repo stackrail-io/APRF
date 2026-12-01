@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -185,6 +187,7 @@ export function buildAiConfigAsCodeReport(opts: {
   drift: { found: boolean; refs: string[] };
   aiConfigSignals: boolean;
   imported: AiConfigAsCodeReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiConfigAsCodeReport {
   const notes: string[] = [];
   const configAsCodeSignalsPresent =
@@ -241,7 +244,10 @@ export function buildAiConfigAsCodeReport(opts: {
     !configAsCodeSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depM3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -349,6 +355,7 @@ export const aiConfigAsCodeCollector: Collector = {
       drift: { found: driftRefs.length > 0, refs: driftRefs },
       aiConfigSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

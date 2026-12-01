@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -185,6 +187,7 @@ export function buildAgentToolConnectivityReport(opts: {
   unauthorizedAccessProbe: { found: boolean; refs: string[] };
   agentToolRuntimes: { found: boolean; refs: string[] };
   imported: AgentToolConnectivityReport["importedResults"];
+  walkTruncated?: boolean;
 }): AgentToolConnectivityReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -275,7 +278,10 @@ export function buildAgentToolConnectivityReport(opts: {
     opts.imported.agentOrToolRuntimesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     infM3Satisfied = null;
     notes.push(
       "Imported agentOrToolRuntimesPresent=false — INF-M3 NOT_APPLICABLE.",
@@ -428,6 +434,7 @@ export const agentToolConnectivityCollector: Collector = {
         unauthorizedAccessProbe: { found: probeRefs.length > 0, refs: probeRefs },
         agentToolRuntimes: { found: runtimeRefs.length > 0, refs: runtimeRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(depRefs.length || runtimeRefs.length ? ["repo_signal"] : []),

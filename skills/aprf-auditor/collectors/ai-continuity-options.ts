@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -184,6 +186,7 @@ export function buildAiContinuityOptionsReport(opts: {
   owner: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiContinuityOptionsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiContinuityOptionsReport {
   const notes: string[] = [];
   const continuitySignalsPresent =
@@ -245,7 +248,10 @@ export function buildAiContinuityOptionsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !continuitySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -362,6 +368,7 @@ export const aiContinuityOptionsCollector: Collector = {
       owner: { found: ownerRefs.length > 0, refs: ownerRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

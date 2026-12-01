@@ -24,6 +24,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS_DOCS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -176,6 +178,7 @@ export function buildAiErrorBudgetReleaseGateReport(opts: {
   releaseGate: { found: boolean; refs: string[] };
   gatedEvent: { found: boolean; refs: string[] };
   imported: AiErrorBudgetReleaseGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiErrorBudgetReleaseGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -227,7 +230,10 @@ export function buildAiErrorBudgetReleaseGateReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!gateSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -323,6 +329,7 @@ export const aiErrorBudgetReleaseGateCollector: Collector = {
       releaseGate: { found: releaseGate.length > 0, refs: releaseGate },
       gatedEvent: { found: gatedEvent.length > 0, refs: gatedEvent },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

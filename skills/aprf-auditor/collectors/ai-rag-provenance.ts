@@ -25,6 +25,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -168,6 +170,7 @@ export function buildAiRagProvenanceReport(opts: {
   citation: { found: boolean; refs: string[] };
   eval: { found: boolean; refs: string[] };
   imported: AiRagProvenanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiRagProvenanceReport {
   const notes: string[] = [];
   const provenanceSignalsPresent =
@@ -220,7 +223,10 @@ export function buildAiRagProvenanceReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!provenanceSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -326,6 +332,7 @@ export const aiRagProvenanceCollector: Collector = {
       citation: { found: citationRefs.length > 0, refs: citationRefs },
       eval: { found: evalRefs.length > 0, refs: evalRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));
