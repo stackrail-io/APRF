@@ -12,7 +12,7 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact   walkCap,
+import { ensureDir, listImportFiles, readText, redact, walkCap,
 } from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
