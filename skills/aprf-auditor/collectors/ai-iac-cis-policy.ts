@@ -298,9 +298,11 @@ export function buildAiIacCisPolicyReport(opts: {
       notes,
     );
     infR3Satisfied = null;
-    notes.push(
-      "Imported productionAiInfrastructurePresent=false — INF-R3 NOT_APPLICABLE (organization manages no production AI infrastructure).",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiInfrastructurePresent=false — INF-R3 NOT_APPLICABLE (organization manages no production AI infrastructure).",
+      );
+    }
   } else if (
     opts.imported.productionAiInfrastructurePresent === false &&
     surfaceProvedForNaOverride

@@ -12,8 +12,15 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap   walkTruncatedSinceCap,
-  absentSurfaceStatus,} from "./lib/fs.ts";
+import {
+  absentSurfaceStatus,
+  ensureDir,
+  listImportFiles,
+  readText,
+  redact,
+  walkCap,
+  walkTruncatedSinceCap,
+} from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -202,9 +209,11 @@ export function buildAiModelMbomReport(opts: {
       notes,
     );
     sciR2Satisfied = null;
-    notes.push(
-      "Imported productionModelPinsPresent=false — SCI-R2 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionModelPinsPresent=false — SCI-R2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionModelPinsPresent === false &&
     surfaceProvedForNaOverride

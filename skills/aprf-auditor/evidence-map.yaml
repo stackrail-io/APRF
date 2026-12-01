@@ -2327,8 +2327,10 @@ checks:
       PARTIAL if inventory/charter artifacts found without complete attested import.
       FAIL if the imported inventory reports complete=false or agents missing
       required governance metadata (missingFieldCount>0).
-      NOT_APPLICABLE when summary.inScope=false (framework/SDK/library-only or
-      productionAgentsPresent=false); summary.naReason is copied to assessment.naReason.
+      NOT_APPLICABLE when summary.inScope=false and summary.walkTruncated is not
+      true (framework/SDK/library-only or productionAgentsPresent=false);
+      summary.naReason is copied to assessment.naReason. When walkTruncated=true,
+      keep NOT_DEMONSTRATED even if inScope=false (increase --max-files).
   AGN-M2:
     requiredEvidence:
       - "Runtime/platform Execution Bounds: iteration + duration (+ recursion/delegation when spawn/sub-agents supported)"

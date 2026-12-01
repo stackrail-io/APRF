@@ -286,9 +286,11 @@ export function buildAiRuntimePatchingReport(opts: {
       notes,
     );
     infM2Satisfied = null;
-    notes.push(
-      "Imported productionAiRuntimeEnvironmentsPresent=false — INF-M2 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiRuntimeEnvironmentsPresent=false — INF-M2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAiRuntimeEnvironmentsPresent === false &&
     surfaceProvedForNaOverride

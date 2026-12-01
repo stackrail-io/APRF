@@ -12,8 +12,15 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap   walkTruncatedSinceCap,
-  absentSurfaceStatus,} from "./lib/fs.ts";
+import {
+  absentSurfaceStatus,
+  ensureDir,
+  listImportFiles,
+  readText,
+  redact,
+  walkCap,
+  walkTruncatedSinceCap,
+} from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -213,9 +220,11 @@ export function buildAiDeployPolicyEnforcementReport(opts: {
       notes,
     );
     sciM4Satisfied = null;
-    notes.push(
-      "Imported productionAiArtifactsDeployed=false — SCI-M4 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiArtifactsDeployed=false — SCI-M4 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAiArtifactsDeployed === false &&
     surfaceProvedForNaOverride

@@ -158,6 +158,8 @@ export interface AgentCharterInventoryReport {
     allRequiredFieldsPresent: boolean;
     completenessProven: boolean;
     inScope: boolean;
+    /** True when the repo walk stopped at --max-files before absence could be confirmed. */
+    walkTruncated: boolean;
     naReason: string | null;
     appliesTo: string[];
     notApplicableTo: string[];
@@ -1020,6 +1022,7 @@ export function buildAgentCharterInventoryReport(opts: {
       allRequiredFieldsPresent: allFields,
       completenessProven: completenessOk,
       inScope,
+      walkTruncated: Boolean(opts.walkTruncated),
       naReason,
       appliesTo,
       notApplicableTo,

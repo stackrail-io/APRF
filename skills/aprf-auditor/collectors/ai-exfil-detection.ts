@@ -235,7 +235,7 @@ export function buildAiExfilDetectionReport(opts: {
     );
   } else if (gateSignalsPresent) {
     notes.push(
-      "Detection signals alone are PARTIAL — import sensitiveAiContextsExfilDetectionConfigured=true + detectionMechanismCoversSensitiveAiPaths=true + latestDetectionValidationWithin90DaysWithExpectedAlertsOrZeroSilentMisses=true (measuredAt ≤90d) under imports/ai-exfil-detection/ to PASS. Set sensitiveAiContextsPresent=false for NOT_APPLICABLE. mechanismClass may name canary, dlp, siem, ueba, or equivalent.",
+      "Detection signals alone are PARTIAL — import sensitiveAiContextsExfilDetectionConfigured=true + detectionMechanismCoversSensitiveAiPaths=true + latestDetectionValidationWithin90DaysWithExpectedAlertsOrZeroSilentMisses=true (measuredAt ≤90d) under imports/ai-exfil-detection/ to PASS. Set sensitiveAiContextsPresent=false for NOT_APPLICABLE only after a complete scan (increase --max-files if the walk is truncated). mechanismClass may name canary, dlp, siem, ueba, or equivalent.",
     );
   }
 

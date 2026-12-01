@@ -296,9 +296,11 @@ export function buildAiPublicExposureScanReport(opts: {
       notes,
     );
     infM1Satisfied = null;
-    notes.push(
-      "Imported aiDataStoresOrControlPlanesPresent=false — INF-M1 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported aiDataStoresOrControlPlanesPresent=false — INF-M1 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.aiDataStoresOrControlPlanesPresent === false &&
     surfaceProvedForNaOverride

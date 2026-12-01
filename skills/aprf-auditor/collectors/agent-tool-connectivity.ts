@@ -283,9 +283,11 @@ export function buildAgentToolConnectivityReport(opts: {
       notes,
     );
     infM3Satisfied = null;
-    notes.push(
-      "Imported agentOrToolRuntimesPresent=false — INF-M3 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported agentOrToolRuntimesPresent=false — INF-M3 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.agentOrToolRuntimesPresent === false &&
     surfaceProvedForNaOverride

@@ -13,8 +13,15 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap   walkTruncatedSinceCap,
-  absentSurfaceStatus,} from "./lib/fs.ts";
+import {
+  absentSurfaceStatus,
+  ensureDir,
+  listImportFiles,
+  readText,
+  redact,
+  walkCap,
+  walkTruncatedSinceCap,
+} from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
   asBool,
@@ -209,9 +216,11 @@ export function buildAiExternalToolInventoryReport(opts: {
       notes,
     );
     sciM2Satisfied = null;
-    notes.push(
-      "Imported productionAiExternalToolsOrIntegrationsPresent=false — SCI-M2 NOT_APPLICABLE.",
-    );
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported productionAiExternalToolsOrIntegrationsPresent=false — SCI-M2 NOT_APPLICABLE.",
+      );
+    }
   } else if (
     opts.imported.productionAiExternalToolsOrIntegrationsPresent === false &&
     surfaceProvedForNaOverride
