@@ -468,7 +468,7 @@ checks:
     naWhen: "No sensitive AI contexts"
     evaluation: |
       PASS if ai-exfil-detection statusHint=pass (configured + covers sensitive paths + validated ≤90d + measuredAt ≤90d).
-      NOT_APPLICABLE if sensitiveAiContextsPresent=false.
+      NOT_APPLICABLE if statusHint=not_applicable (sensitiveAiContextsPresent=false; keep NOT_DEMONSTRATED when the walk is truncated).
       Canaries optional when DLP/SIEM/UEBA/equivalent is validated.
       PARTIAL if detection signals without complete import.
       FAIL if coverage missing or validation fails.
@@ -535,7 +535,7 @@ checks:
     naWhen: "No AI control-plane admin access"
     evaluation: |
       PASS if ai-admin-mfa statusHint=pass (MFA=100% on AI control-plane admin roles + break-glass ≤ max with monitoring + measuredAt ≤90d).
-      NOT_APPLICABLE if aiControlPlaneAdminAccessPresent=false.
+      NOT_APPLICABLE if statusHint=not_applicable (aiControlPlaneAdminAccessPresent=false; keep NOT_DEMONSTRATED when the walk is truncated).
       PARTIAL if MFA/break-glass signals without complete import.
       FAIL if MFA <100%, break-glass over max, or monitoring disabled.
       Distinct from AUTHN-M1 HTTP probes and AUTHN-M2 MCP/S2S identity.
@@ -665,7 +665,7 @@ checks:
       PASS if statusHint=pass / authzM3Satisfied === true
       (identitiesInRoleMatrixWithNonAdminDefaultPct=100 + accessReviewWithin90Days=true +
       unexplainedPrivilegeEscalations=0 + measuredAt ≤90d).
-      NOT_APPLICABLE if productionAgentOrAutomationIdentitiesPresent=false.
+      NOT_APPLICABLE if statusHint=not_applicable (productionAgentOrAutomationIdentitiesPresent=false; keep NOT_DEMONSTRATED when the walk is truncated).
       PARTIAL if role-matrix/access-review signals without complete import.
       FAIL if matrix coverage <100%, review stale, or unexplained escalations >0.
       AUTHZ-M1, AUTHZ-R2, AGN-R3, and AUTHN-M2 do not substitute.
@@ -761,7 +761,7 @@ checks:
       publiclyReachableUnauthenticatedCount=0 + openHighOrCriticalFindingsUnwaived=0 +
       (authenticatedEdgeControlsConfigured=true OR privateOnlyExposureProvenByScan=true) +
       cspmOrNetworkScanPresent=true + measuredAt ≤90d).
-      NOT_APPLICABLE if aiDataStoresOrControlPlanesPresent=false and no in-repo store/control-plane inventory.
+      NOT_APPLICABLE if statusHint=not_applicable (aiDataStoresOrControlPlanesPresent=false and no in-repo store/control-plane inventory; keep NOT_DEMONSTRATED when the walk is truncated).
       PARTIAL if edge-auth/CSPM signals without inventory, or incomplete import.
       FAIL if public unauthenticated endpoints >0, open high findings >0, edge auth false without private-only proof, or scan attested false.
       SEC-M4, INF-M3, INF-M4, and AUTHN-M1 do not substitute.
@@ -787,7 +787,7 @@ checks:
       (inventory in-repo or productionAiRuntimeEnvironmentsPresent=true +
       patchingSlaDocumented + withinSlaPct=100 + openSlaBreachesWithoutApprovedWaiver=0 +
       vulnerabilityOrImageAgeReportPresent + measuredAt ≤90d).
-      NOT_APPLICABLE if productionAiRuntimeEnvironmentsPresent=false and no in-repo runtime inventory
+      NOT_APPLICABLE if statusHint=not_applicable (productionAiRuntimeEnvironmentsPresent=false and no in-repo runtime inventory; keep NOT_DEMONSTRATED when the walk is truncated)
       (SLA/CVE/waiver docs alone do not block N/A).
       PARTIAL if SLA/CVE/waiver signals without inventory, or incomplete import.
       FAIL if withinSlaPct<100, unwaived breaches >0, or SLA/report attested false.
@@ -814,7 +814,7 @@ checks:
       dependencyInventoryDocumented or in-repo dependency inventory +
       leastPrivilegeConnectivityControlsConfigured or in-repo controls +
       connectivityControlsMatchDependencyInventory + unauthorizedInternalServiceAccessBlockedInProbe + measuredAt ≤90d).
-      NOT_APPLICABLE if agentOrToolRuntimesPresent=false and no in-repo agent/tool runtime inventory
+      NOT_APPLICABLE if statusHint=not_applicable (agentOrToolRuntimesPresent=false and no in-repo agent/tool runtime inventory; keep NOT_DEMONSTRATED when the walk is truncated)
       (dependency/control/probe docs alone do not block N/A).
       PARTIAL if dependency/control/probe signals without runtime inventory, or incomplete import.
       FAIL if match or unauthorized-access deny attested false; negative design attests FAIL only when
@@ -870,7 +870,7 @@ checks:
       iacCoversProductionAiInfrastructure + cisAlignedPolicyChecksOnEveryApplyOrPr +
       policyScanReportPresent + openCriticalFindingsUnwaived=0 or
       criticalFindingsClosedOrWaivedWithOwnerAndExpiry + measuredAt ≤90d).
-      NOT_APPLICABLE if productionAiInfrastructurePresent=false and no in-repo production-AI IaC
+      NOT_APPLICABLE if statusHint=not_applicable (productionAiInfrastructurePresent=false and no in-repo production-AI IaC; keep NOT_DEMONSTRATED when the walk is truncated)
       (sample Terraform / policy-scan docs alone do not block N/A).
       PARTIAL if IaC/policy signals without production-AI inventory, or incomplete import.
       FAIL if IaC coverage, CIS-on-apply/PR, report, or open unwaived criticals attested false/nonzero.
@@ -921,8 +921,9 @@ checks:
       Prefer collectors/ai-external-tool-inventory or imports/ai-external-tool-inventory/*.json with measuredAt ≤90d.
       PASS if statusHint=pass / sciM2Satisfied === true
       (entriesWithPinOwnerReviewPct=100 + unpinnedLatestOrFloatingEntries=0 + measuredAt ≤90d).
-      NOT_APPLICABLE if productionAiExternalToolsOrIntegrationsPresent=false and no in-repo
-      MCP/plugin/tool-registry signals (version-pin text alone does not block N/A).
+      NOT_APPLICABLE if statusHint=not_applicable (productionAiExternalToolsOrIntegrationsPresent=false and no in-repo
+      MCP/plugin/tool-registry signals; keep NOT_DEMONSTRATED when the walk is truncated)
+      (version-pin text alone does not block N/A).
       PARTIAL if MCP/plugin/registry signals without complete pin+owner+review coverage
       (CI Action SHA pins / lockfiles alone ≠ PASS).
       FAIL if unpinned>0 or pinOwnerReviewPct<100 (failing import metrics beat present=false N/A).
@@ -978,8 +979,8 @@ checks:
       PASS if statusHint=pass / sciM4Satisfied === true
       (deploymentPolicyEnforced + unsignedBlocked + unapprovedBlocked +
       revokedOrUntrustedRejected + measuredAt ≤90d).
-      NOT_APPLICABLE if productionAiArtifactsDeployed=false and no in-repo
-      deploy-policy signals, or assessment not in Level-5/regulated scope.
+      NOT_APPLICABLE if statusHint=not_applicable (productionAiArtifactsDeployed=false and no in-repo
+      deploy-policy signals; keep NOT_DEMONSTRATED when the walk is truncated), or assessment not in Level-5/regulated scope.
       PARTIAL if policy docs without deny logs; CI signing alone ≠ PASS.
       Non-Kubernetes controls (pipeline/cloud/registry/platform gates) are valid.
       FAIL if any block/enforce flag is false (beats present=false N/A).
@@ -1025,8 +1026,9 @@ checks:
       Prefer collectors/ai-model-mbom or imports/ai-model-mbom/*.json with measuredAt ≤90d.
       PASS if statusHint=pass / sciR2Satisfied === true
       (pinsWithLinkedMbomPct=100 + retentionDaysSatisfied + measuredAt ≤90d).
-      NOT_APPLICABLE if productionModelPinsPresent=false and no in-repo
-      MBOM/model-registry signals (container-only SBOM does not block N/A).
+      NOT_APPLICABLE if statusHint=not_applicable (productionModelPinsPresent=false and no in-repo
+      MBOM/model-registry signals; keep NOT_DEMONSTRATED when the walk is truncated)
+      (container-only SBOM does not block N/A).
       PARTIAL if repo-sbom-config / container SBOM without per-model linkage
       or model-specific metadata (container-only SBOM ≠ PASS).
       FAIL if linkedPct<100 or retentionDaysSatisfied=false (beats present=false N/A).
