@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS_DOCS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -164,6 +166,7 @@ export function buildAiTraceQualityAnnotationsReport(opts: {
   schemaTool: { found: boolean; refs: string[] };
   evalLoop: { found: boolean; refs: string[] };
   imported: AiTraceQualityAnnotationsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTraceQualityAnnotationsReport {
   const notes: string[] = [];
   const annotationSignalsPresent =
@@ -217,7 +220,10 @@ export function buildAiTraceQualityAnnotationsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!annotationSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -314,6 +320,7 @@ export const aiTraceQualityAnnotationsCollector: Collector = {
       schemaTool: { found: schemaTool.length > 0, refs: schemaTool },
       evalLoop: { found: evalLoop.length > 0, refs: evalLoop },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

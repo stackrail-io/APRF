@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -243,6 +245,7 @@ export function buildCorpusFreshnessMetricsReport(opts: {
   signals: CorpusFreshnessMetricsReport["signals"];
   corpusSignals: boolean;
   imported: CorpusFreshnessMetricsReport["importedResults"];
+  walkTruncated?: boolean;
 }): CorpusFreshnessMetricsReport {
   const notes: string[] = [];
   const metricSignalsPresent =
@@ -320,7 +323,10 @@ export function buildCorpusFreshnessMetricsReport(opts: {
     !opts.signals.freshness.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -452,6 +458,7 @@ export const corpusFreshnessMetricsCollector: Collector = {
       },
       corpusSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

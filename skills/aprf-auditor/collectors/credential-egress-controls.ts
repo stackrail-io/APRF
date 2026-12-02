@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -223,6 +225,7 @@ export function buildCredentialEgressControlsReport(opts: {
   documentedDestinations: { found: boolean; refs: string[] };
   denyLogs: { found: boolean; refs: string[] };
   imported: CredentialEgressControlsReport["importedResults"];
+  walkTruncated?: boolean;
 }): CredentialEgressControlsReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -318,7 +321,10 @@ export function buildCredentialEgressControlsReport(opts: {
     opts.imported.runtimesHoldingCredentialsPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2R2Satisfied = null;
     notes.push(
       "Imported runtimesHoldingCredentialsPresent=false — SEC2-R2 NOT_APPLICABLE.",
@@ -454,6 +460,7 @@ export const credentialEgressControlsCollector: Collector = {
         documentedDestinations: { found: destRefs.length > 0, refs: destRefs },
         denyLogs: { found: denyRefs.length > 0, refs: denyRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(egressRefs.length ||

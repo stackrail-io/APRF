@@ -24,6 +24,8 @@ import {
   SCAN_EXTENSIONS,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { measuredAtFresh, parseMeasuredAt } from "./lib/import-attest.ts";
 
@@ -370,6 +372,7 @@ function buildNaReason(opts: {
   importSaysAbsent: boolean;
   appliesTo: string[];
   notApplicableTo: string[];
+  walkTruncated?: boolean;
 }): string {
   const applies =
     opts.appliesTo.length > 0 ? opts.appliesTo.join(", ") : "agent runtimes";
@@ -490,7 +493,10 @@ export function buildAgentLoopLimitsReport(opts: {
       opts.imported.continuesAfterAbort === true);
 
   if (!inScope) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     agnM2Satisfied = null;
     naReason = buildNaReason({
       outOfScopeRefs: opts.outOfScopeRefs,
@@ -649,6 +655,7 @@ export const agentLoopLimitsCollector: Collector = {
       agentSignals: scope.agent,
       outOfScopeRefs: scope.outOfScopeRefs,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

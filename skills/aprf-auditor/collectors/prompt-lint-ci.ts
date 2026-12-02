@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -194,6 +196,7 @@ export function buildPromptLintCiReport(opts: {
   failExample: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptLintCiReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptLintCiReport {
   const notes: string[] = [];
   const lintSignalsPresent =
@@ -254,7 +257,10 @@ export function buildPromptLintCiReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.promptSignals && !lintSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -369,6 +375,7 @@ export const promptLintCiCollector: Collector = {
       },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

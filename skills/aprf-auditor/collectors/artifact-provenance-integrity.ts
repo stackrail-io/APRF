@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -208,6 +210,7 @@ export function buildArtifactProvenanceIntegrityReport(opts: {
   digestPin: { found: boolean; refs: string[] };
   blockUnverified: { found: boolean; refs: string[] };
   imported: ArtifactProvenanceIntegrityReport["importedResults"];
+  walkTruncated?: boolean;
 }): ArtifactProvenanceIntegrityReport {
   const notes: string[] = [];
   const detectorHits: string[] = [];
@@ -329,7 +332,10 @@ export function buildArtifactProvenanceIntegrityReport(opts: {
     opts.imported.productionModelOrContainerArtifactsPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sciM1Satisfied = null;
     notes.push(
       "Imported productionModelOrContainerArtifactsPresent=false — SCI-M1 NOT_APPLICABLE.",
@@ -478,6 +484,7 @@ export const artifactProvenanceIntegrityCollector: Collector = {
       digestPin: { found: digestRefs.length > 0, refs: digestRefs },
       blockUnverified: { found: blockRefs.length > 0, refs: blockRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

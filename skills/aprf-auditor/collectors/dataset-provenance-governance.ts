@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -227,6 +229,7 @@ export function buildDatasetProvenanceGovernanceReport(opts: {
   signals: DatasetProvenanceGovernanceReport["signals"];
   datasetSignals: boolean;
   imported: DatasetProvenanceGovernanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): DatasetProvenanceGovernanceReport {
   const notes: string[] = [];
   const cardSignalsPresent =
@@ -297,7 +300,10 @@ export function buildDatasetProvenanceGovernanceReport(opts: {
     !opts.signals.datasetCards.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -434,6 +440,7 @@ export const datasetProvenanceGovernanceCollector: Collector = {
       },
       datasetSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

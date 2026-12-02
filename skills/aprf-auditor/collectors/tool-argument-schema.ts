@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -132,6 +134,7 @@ export function buildToolArgumentSchemaReport(opts: {
   argumentSchema: { found: boolean; refs: string[] };
   contractTests: { found: boolean; refs: string[] };
   imported: ToolArgumentSchemaReport["importedResults"];
+  walkTruncated?: boolean;
 }): ToolArgumentSchemaReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -199,7 +202,10 @@ export function buildToolArgumentSchemaReport(opts: {
       "Imported evidence shows incomplete inventory, schema coverage, or fixture rejection — TOL-M4 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolM4Satisfied = null;
     notes.push(
       "Imported productionToolsPresent=false — TOL-M4 NOT_APPLICABLE.",
@@ -286,6 +292,7 @@ export const toolArgumentSchemaCollector: Collector = {
       argumentSchema: { found: schemaRefs.length > 0, refs: schemaRefs },
       contractTests: { found: contractRefs.length > 0, refs: contractRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

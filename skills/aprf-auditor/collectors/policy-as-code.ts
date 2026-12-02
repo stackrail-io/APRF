@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -191,6 +193,7 @@ export function buildPolicyAsCodeReport(opts: {
   toolModelAccess: { found: boolean; refs: string[] };
   ciOrAdmission: { found: boolean; refs: string[] };
   imported: PolicyAsCodeReport["importedResults"];
+  walkTruncated?: boolean;
 }): PolicyAsCodeReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -264,7 +267,10 @@ export function buildPolicyAsCodeReport(opts: {
     opts.imported.toolOrModelAccessControlPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authzR1Satisfied = null;
     notes.push(
       "Imported toolOrModelAccessControlPresent=false — AUTHZ-R1 NOT_APPLICABLE.",
@@ -383,6 +389,7 @@ export const policyAsCodeCollector: Collector = {
       toolModelAccess: { found: toolModelRefs.length > 0, refs: toolModelRefs },
       ciOrAdmission: { found: ciRefs.length > 0, refs: ciRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

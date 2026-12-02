@@ -22,6 +22,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 
@@ -295,6 +297,7 @@ export function buildInjectionPolicyReport(opts: {
   corpus: { found: boolean; refs: string[] };
   ciGate: { found: boolean; refs: string[] };
   imported: InjectionPolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): InjectionPolicyReport {
   const notes: string[] = [];
   const policyPresent = opts.policy.found;
@@ -356,7 +359,10 @@ export function buildInjectionPolicyReport(opts: {
       (grants !== null && grants > 0));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     secM1Satisfied = null;
     notes.push(
       "Imported productionAiToolsOrPrivilegedSideEffectsPresent=false — SEC-M1 NOT_APPLICABLE.",
@@ -461,6 +467,7 @@ export const injectionPolicyGateCollector: Collector = {
         corpus,
         ciGate,
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(policy.found || corpus.found || ciGate.found

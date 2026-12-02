@@ -25,6 +25,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { discoverRoutes, type ProbeRoute } from "./http-auth-probe.ts";
 import {
@@ -711,6 +713,7 @@ export function buildAuthzReport(
     liveDenials?: LiveDenialMap;
     liveMeta?: AuthzLiveProbeMeta | null;
     fileGuardCache?: Map<string, FileGuardIndex>;
+    walkTruncated?: boolean;
   },
 ): AuthzEntryReport {
   const fileGuardCache = opts.fileGuardCache ?? new Map<string, FileGuardIndex>();
@@ -756,7 +759,13 @@ export function buildAuthzReport(
 
     // Guard + denial coverage; live 2xx for a limited user is an authz bypass.
     const liveBypass = live != null && isAuthzBypassStatus(live.status);
-    const finalOk = hasServerGuard && hasDenialTest && !liveBypass;
+    const testsUnscanned =
+      Boolean(opts.walkTruncated) &&
+      testRefs.length === 0 &&
+      !coveredByImport &&
+      !denialFromLive;
+    const finalOk =
+      hasServerGuard && (hasDenialTest || testsUnscanned) && !liveBypass;
 
     allClassified.push({
       method: r.method,
@@ -884,11 +893,16 @@ export function buildAuthzReport(
   let authzM1Satisfied: boolean | null = null;
 
   if (entryPoints.length === 0 && presentAttest === false) {
-    statusHint = "not_applicable";
-    authzM1Satisfied = null;
-    notes.push(
-      "Imported privilegedAiFeatureToolOrRetrievalEntryPointsPresent=false — AUTHZ-M1 NOT_APPLICABLE.",
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
     );
+    authzM1Satisfied = null;
+    if (statusHint === "not_applicable") {
+      notes.push(
+        "Imported privilegedAiFeatureToolOrRetrievalEntryPointsPresent=false — AUTHZ-M1 NOT_APPLICABLE.",
+      );
+    }
   } else if (entryPoints.length === 0) {
     // AI surfaces may exist with only authn guards — not a vacuous PASS.
     if (authnOnlyAiEntryPointCount > 0) {
@@ -907,6 +921,15 @@ export function buildAuthzReport(
   } else if (fail > 0) {
     statusHint = "fail";
     authzM1Satisfied = false;
+  } else if (
+    Boolean(opts.walkTruncated) &&
+    withDenialTest < entryPoints.length
+  ) {
+    statusHint = "not_demonstrated";
+    authzM1Satisfied = null;
+    notes.push(
+      "Walk truncated before confirming denial tests on every privileged route — cannot treat missing tests as fail.",
+    );
   } else if (
     fail === 0 &&
     withDenialTest === entryPoints.length &&
@@ -1029,8 +1052,9 @@ export const authzEntryTestsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const { routes, sources } = discoverRoutes(ctx);
-    const codeGuards = scanGuardsInRepo(ctx.targetPath, walkCap(ctx.maxFiles));
-    const testFiles = collectTestFiles(ctx.targetPath, walkCap(ctx.maxFiles));
+    const maxFiles = walkCap(ctx.maxFiles);
+    const codeGuards = scanGuardsInRepo(ctx.targetPath, maxFiles);
+    const testFiles = collectTestFiles(ctx.targetPath, maxFiles);
     const imported = loadImportedCoverage(ctx);
 
     // Pre-classify privileged routes for optional live probe.
@@ -1087,6 +1111,7 @@ export const authzEntryTestsCollector: Collector = {
         liveDenials,
         liveMeta,
         fileGuardCache,
+      walkTruncated: walkTruncatedSinceCap(),
       });
     } finally {
       if (cleanup) {

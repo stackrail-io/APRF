@@ -23,6 +23,8 @@ import {
   walkCap,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -217,6 +219,7 @@ export function buildEvalSuiteCiReport(opts: {
   journeyMaps: { found: boolean; refs: string[] };
   evalSignals: boolean;
   imported: EvalSuiteCiReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalSuiteCiReport {
   const notes: string[] = [];
   const suiteSignalsPresent = opts.suites.found;
@@ -273,7 +276,10 @@ export function buildEvalSuiteCiReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.evalSignals && !suiteSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -378,6 +384,7 @@ export const evalSuiteCiCollector: Collector = {
       journeyMaps: { found: journeyRefs.length > 0, refs: journeyRefs },
       evalSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

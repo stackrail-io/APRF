@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -191,6 +193,7 @@ export function buildEmbeddingIndexMigrationReport(opts: {
   embedIndex: { found: boolean; refs: string[] };
   migration: { found: boolean; refs: string[] };
   imported: EmbeddingIndexMigrationReport["importedResults"];
+  walkTruncated?: boolean;
 }): EmbeddingIndexMigrationReport {
   const notes: string[] = [];
   const embedIndexSignalsPresent = opts.embedIndex.found;
@@ -257,7 +260,10 @@ export function buildEmbeddingIndexMigrationReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (noUpgrade) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depR3Satisfied = null;
     notes.push(
       "noUpgradeInWindowAttested=true — DEP-R3 NOT_APPLICABLE (no embedding/index upgrade in window).",
@@ -267,7 +273,10 @@ export function buildEmbeddingIndexMigrationReport(opts: {
     !migrationSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -369,6 +378,7 @@ export const embeddingIndexMigrationCollector: Collector = {
       embedIndex: { found: embedIndexRefs.length > 0, refs: embedIndexRefs },
       migration: { found: migrationRefs.length > 0, refs: migrationRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

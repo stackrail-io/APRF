@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -272,6 +274,7 @@ export function buildPrecommitCiSecretScanReport(opts: {
   promptFixtureCoverage: { found: boolean; refs: string[] };
   blocking: { found: boolean; refs: string[] };
   imported: PrecommitCiSecretScanReport["importedResults"];
+  walkTruncated?: boolean;
 }): PrecommitCiSecretScanReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -381,7 +384,10 @@ export function buildPrecommitCiSecretScanReport(opts: {
     opts.imported.applicationCodePromptsOrFixturesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2R1Satisfied = null;
     notes.push(
       "Imported applicationCodePromptsOrFixturesPresent=false — SEC2-R1 NOT_APPLICABLE.",
@@ -506,6 +512,7 @@ export const precommitCiSecretScanCollector: Collector = {
       },
       blocking: { found: refs.blocking.length > 0, refs: refs.blocking },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS_DOCS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -180,6 +182,7 @@ export function buildAiTraceReplayReport(opts: {
   rto: { found: boolean; refs: string[] };
   drill: { found: boolean; refs: string[] };
   imported: AiTraceReplayReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTraceReplayReport {
   const notes: string[] = [];
   const replaySignalsPresent =
@@ -237,7 +240,10 @@ export function buildAiTraceReplayReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!replaySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -346,6 +352,7 @@ export const aiTraceReplayCollector: Collector = {
       rto: { found: rto.length > 0, refs: rto },
       drill: { found: drill.length > 0, refs: drill },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -193,6 +195,7 @@ export function buildEvalShadowCutoverReport(opts: {
   highRisk: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: EvalShadowCutoverReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalShadowCutoverReport {
   const notes: string[] = [];
   const cutoverSignalsPresent =
@@ -252,7 +255,10 @@ export function buildEvalShadowCutoverReport(opts: {
     (!opts.aiSignals && !cutoverSignalsPresent && !opts.imported.found) ||
     noCutovers
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlM4Satisfied = null;
     if (noCutovers) {
       notes.push(
@@ -362,6 +368,7 @@ export const evalShadowCutoverCollector: Collector = {
       highRisk: { found: highRiskRefs.length > 0, refs: highRiskRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

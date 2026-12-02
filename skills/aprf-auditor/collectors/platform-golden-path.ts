@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -216,6 +218,7 @@ export function buildPlatformGoldenPathReport(opts: {
   docs: PlatformGoldenPathReport["docs"];
   aiSignals: boolean;
   imported: PlatformGoldenPathReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformGoldenPathReport {
   const notes: string[] = [];
   const docPresent = opts.docs.found || opts.imported.docPresent === true;
@@ -290,7 +293,10 @@ export function buildPlatformGoldenPathReport(opts: {
         opts.imported.ageDays > REVIEW_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !opts.docs.found && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -414,6 +420,7 @@ export const platformGoldenPathCollector: Collector = {
       },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

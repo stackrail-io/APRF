@@ -31,6 +31,7 @@ import {
   lastWalkMeta,
   walkCap,
   walkFiles,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -813,6 +814,7 @@ export async function runAuthProbe(
   opts: {
     declaredAiRoutesTruncated?: boolean;
     declaredAiRouteTotal?: number;
+    walkTruncated?: boolean;
   } = {},
 ): Promise<AuthProbeReport> {
   const timeoutMs = Number(process.env.APRF_AUTH_PROBE_TIMEOUT_MS ?? 8000);
@@ -940,7 +942,10 @@ export async function runAuthProbe(
   }
 
   if (scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authnM1Satisfied = null;
     notes.push(
       "Imported customerFacingAiHttpApisPresent=false — AUTHN-M1 NOT_APPLICABLE.",
@@ -1245,7 +1250,10 @@ function evaluatePriorReport(
     }
 
     if (scopeAbsent) {
-      statusHint = "not_applicable";
+      statusHint = absentSurfaceStatus(
+      lastWalkMeta().truncated,
+      notes,
+    );
       authnM1Satisfied = null;
       notes.push(
         "Imported customerFacingAiHttpApisPresent=false — AUTHN-M1 NOT_APPLICABLE.",
@@ -1562,6 +1570,7 @@ export const httpAuthProbeCollector: Collector = {
     const report = await runAuthProbe(ctx, baseUrl, routes, sources, scope, {
       declaredAiRoutesTruncated,
       declaredAiRouteTotal,
+      walkTruncated: declaredAiRoutesTruncated,
     });
     ensureDir(importDir(ctx));
     const reportPath = join(importDir(ctx), "auth-probe-report.json");

@@ -26,6 +26,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -178,6 +180,7 @@ export function buildAiUserRationaleReport(opts: {
   rationale: { found: boolean; refs: string[] };
   sample: { found: boolean; refs: string[] };
   imported: AiUserRationaleReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiUserRationaleReport {
   const notes: string[] = [];
   const rationaleSignalsPresent =
@@ -235,7 +238,10 @@ export function buildAiUserRationaleReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!rationaleSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     expR1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -335,6 +341,7 @@ export const aiUserRationaleCollector: Collector = {
       rationale: { found: rationaleRefs.length > 0, refs: rationaleRefs },
       sample: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

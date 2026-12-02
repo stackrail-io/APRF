@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -189,6 +191,7 @@ export function buildContextSensitiveInclusionReport(opts: {
   fixtureTests: { found: boolean; refs: string[] };
   contextSignals: boolean;
   imported: ContextSensitiveInclusionReport["importedResults"];
+  walkTruncated?: boolean;
 }): ContextSensitiveInclusionReport {
   const notes: string[] = [];
   const policySignalsPresent = opts.policy.found;
@@ -247,7 +250,10 @@ export function buildContextSensitiveInclusionReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.contextSignals && !policySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     ctxM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -362,6 +368,7 @@ export const contextSensitiveInclusionCollector: Collector = {
       fixtureTests: { found: fixtureRefs.length > 0, refs: fixtureRefs },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

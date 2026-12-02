@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -205,6 +207,7 @@ export function buildEvalTrackCatalogReport(opts: {
   owners: { found: boolean; refs: string[] };
   evalSignals: boolean;
   imported: EvalTrackCatalogReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalTrackCatalogReport {
   const notes: string[] = [];
   const trackSignalsPresent =
@@ -276,7 +279,10 @@ export function buildEvalTrackCatalogReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.evalSignals && !trackSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -393,6 +399,7 @@ export const evalTrackCatalogCollector: Collector = {
       owners: { found: ownerRefs.length > 0, refs: ownerRefs },
       evalSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

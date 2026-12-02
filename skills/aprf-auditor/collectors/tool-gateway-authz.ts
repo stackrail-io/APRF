@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -134,6 +136,7 @@ export function buildToolGatewayAuthzReport(opts: {
   gatewayAuthz: { found: boolean; refs: string[] };
   denySuite: { found: boolean; refs: string[] };
   imported: ToolGatewayAuthzReport["importedResults"];
+  walkTruncated?: boolean;
 }): ToolGatewayAuthzReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -206,7 +209,10 @@ export function buildToolGatewayAuthzReport(opts: {
       "Imported evidence shows incomplete path coverage, deny coverage, or model-output bypass — TOL-M1 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolM1Satisfied = null;
     notes.push(
       "Imported productionToolsOrAgentsPresent=false — TOL-M1 NOT_APPLICABLE.",
@@ -279,6 +285,7 @@ export const toolGatewayAuthzCollector: Collector = {
       gatewayAuthz: { found: gatewayRefs.length > 0, refs: gatewayRefs },
       denySuite: { found: denyRefs.length > 0, refs: denyRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

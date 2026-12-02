@@ -24,6 +24,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -180,6 +182,7 @@ export function buildAiWarmStandbyReport(opts: {
   failover: { found: boolean; refs: string[] };
   capacity: { found: boolean; refs: string[] };
   imported: AiWarmStandbyReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiWarmStandbyReport {
   const notes: string[] = [];
   const selfHostedSignalsPresent = opts.selfHosted.found;
@@ -245,7 +248,10 @@ export function buildAiWarmStandbyReport(opts: {
     !standbySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relR6Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -358,6 +364,7 @@ export const aiWarmStandbyCollector: Collector = {
       failover: { found: failoverRefs.length > 0, refs: failoverRefs },
       capacity: { found: capacityRefs.length > 0, refs: capacityRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

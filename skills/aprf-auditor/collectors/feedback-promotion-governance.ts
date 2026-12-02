@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -211,6 +213,7 @@ export function buildFeedbackPromotionGovernanceReport(opts: {
   signals: FeedbackPromotionGovernanceReport["signals"];
   promotionSignals: boolean;
   imported: FeedbackPromotionGovernanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): FeedbackPromotionGovernanceReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -277,7 +280,10 @@ export function buildFeedbackPromotionGovernanceReport(opts: {
     !opts.signals.promotionPaths.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -391,6 +397,7 @@ export const feedbackPromotionGovernanceCollector: Collector = {
       },
       promotionSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

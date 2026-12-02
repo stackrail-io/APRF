@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -266,6 +268,7 @@ export function buildDatasetCardsRegistryReport(opts: {
   signals: DatasetCardsRegistryReport["signals"];
   datasetSignals: boolean;
   imported: DatasetCardsRegistryReport["importedResults"];
+  walkTruncated?: boolean;
 }): DatasetCardsRegistryReport {
   const notes: string[] = [];
   const cardSignalsPresent =
@@ -346,7 +349,10 @@ export function buildDatasetCardsRegistryReport(opts: {
     !opts.signals.cards.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -489,6 +495,7 @@ export const datasetCardsRegistryCollector: Collector = {
       },
       datasetSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

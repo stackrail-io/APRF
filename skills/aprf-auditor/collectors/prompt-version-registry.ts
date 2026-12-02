@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -190,6 +192,7 @@ export function buildPromptVersionRegistryReport(opts: {
   owners: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptVersionRegistryReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptVersionRegistryReport {
   const notes: string[] = [];
   const registrySignalsPresent =
@@ -243,7 +246,10 @@ export function buildPromptVersionRegistryReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.promptSignals && !registrySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -344,6 +350,7 @@ export const promptVersionRegistryCollector: Collector = {
       owners: { found: ownerRefs.length > 0, refs: ownerRefs },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

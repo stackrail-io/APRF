@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildAiDistributedTraceLinkageReport(opts: {
   toolSpans: { found: boolean; refs: string[] };
   outcomeLinkage: { found: boolean; refs: string[] };
   imported: AiDistributedTraceLinkageReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiDistributedTraceLinkageReport {
   const notes: string[] = [];
   const linkageSignalsPresent =
@@ -260,7 +263,10 @@ export function buildAiDistributedTraceLinkageReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!linkageSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -368,6 +374,7 @@ export const aiDistributedTraceLinkageCollector: Collector = {
         refs: outcomeLinkage,
       },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

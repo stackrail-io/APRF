@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -176,6 +178,7 @@ export function buildEnvParityModelToolCatalogReport(opts: {
   parity: { found: boolean; refs: string[] };
   scope: { found: boolean; refs: string[] };
   imported: EnvParityModelToolCatalogReport["importedResults"];
+  walkTruncated?: boolean;
 }): EnvParityModelToolCatalogReport {
   const notes: string[] = [];
   const paritySignalsPresent = opts.parity.found;
@@ -232,7 +235,10 @@ export function buildEnvParityModelToolCatalogReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!scopeSignalsPresent && !paritySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     depR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -332,6 +338,7 @@ export const envParityModelToolCatalogCollector: Collector = {
       parity: { found: parityRefs.length > 0, refs: parityRefs },
       scope: { found: scopeRefs.length > 0, refs: scopeRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

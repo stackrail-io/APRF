@@ -13,6 +13,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -145,6 +147,7 @@ export function buildAiVulnScanGateReport(opts: {
   blockPromote: { found: boolean; refs: string[] };
   dependencyUpdate: { found: boolean; refs: string[] };
   imported: AiVulnScanGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiVulnScanGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -214,7 +217,10 @@ export function buildAiVulnScanGateReport(opts: {
       "Imported evidence shows incomplete scan coverage, missing critical block, skipped scans, or missing retention — SCI-M3 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sciM3Satisfied = null;
     notes.push(
       "Imported productionAiArtifactsPresent=false — SCI-M3 NOT_APPLICABLE.",
@@ -319,6 +325,7 @@ export const aiVulnScanGateCollector: Collector = {
       blockPromote: { found: blockRefs.length > 0, refs: blockRefs },
       dependencyUpdate: { found: depsRefs.length > 0, refs: depsRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -207,6 +209,7 @@ export function buildPlatformInnerLoopEvalsReport(opts: {
   docs: PlatformInnerLoopEvalsReport["docs"];
   aiSignals: boolean;
   imported: PlatformInnerLoopEvalsReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformInnerLoopEvalsReport {
   const notes: string[] = [];
   const runnerPresent =
@@ -283,7 +286,10 @@ export function buildPlatformInnerLoopEvalsReport(opts: {
     !opts.docs.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -395,6 +401,7 @@ export const platformInnerLoopEvalsCollector: Collector = {
       docs: { found: docsRefs.length > 0, refs: docsRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

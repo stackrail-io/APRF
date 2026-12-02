@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -226,6 +228,7 @@ export function buildPlatformAiPipelineGatesReport(opts: {
   gates: PlatformAiPipelineGatesReport["gates"];
   aiSignals: boolean;
   imported: PlatformAiPipelineGatesReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformAiPipelineGatesReport {
   const notes: string[] = [];
   const allThreeFromRepo =
@@ -304,7 +307,10 @@ export function buildPlatformAiPipelineGatesReport(opts: {
     !opts.gates.evals.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -423,6 +429,7 @@ export const platformAiPipelineGatesCollector: Collector = {
       },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

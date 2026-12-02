@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -133,6 +135,7 @@ export function buildSignedToolCatalogReport(opts: {
   signedCatalog: { found: boolean; refs: string[] };
   verifyOnLoad: { found: boolean; refs: string[] };
   imported: SignedToolCatalogReport["importedResults"];
+  walkTruncated?: boolean;
 }): SignedToolCatalogReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -200,7 +203,10 @@ export function buildSignedToolCatalogReport(opts: {
       "Imported evidence shows incomplete catalog inventory, unsigned catalogs accepted, or stale supply-chain review — TOL-M5 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolM5Satisfied = null;
     notes.push(
       "Imported productionToolCatalogsPresent=false — TOL-M5 NOT_APPLICABLE.",
@@ -287,6 +293,7 @@ export const signedToolCatalogCollector: Collector = {
       signedCatalog: { found: signedRefs.length > 0, refs: signedRefs },
       verifyOnLoad: { found: verifyRefs.length > 0, refs: verifyRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

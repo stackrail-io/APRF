@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -208,6 +210,7 @@ export function buildPromptAbShadowEvalReport(opts: {
   highTraffic: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptAbShadowEvalReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptAbShadowEvalReport {
   const notes: string[] = [];
   const experimentSignalsPresent =
@@ -272,7 +275,10 @@ export function buildPromptAbShadowEvalReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (noHighTraffic) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmR3Satisfied = null;
     notes.push(
       "Imported highTrafficPromptChangeCount=0 — PRM-R3 NOT_APPLICABLE.",
@@ -282,7 +288,10 @@ export function buildPromptAbShadowEvalReport(opts: {
     !experimentSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -407,6 +416,7 @@ export const promptAbShadowEvalCollector: Collector = {
       },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

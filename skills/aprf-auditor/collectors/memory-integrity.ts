@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -180,6 +182,7 @@ export function buildMemoryIntegrityReport(opts: {
   signals: MemoryIntegrityReport["signals"];
   memorySignals: boolean;
   imported: MemoryIntegrityReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryIntegrityReport {
   const notes: string[] = [];
   const integritySignalsPresent =
@@ -237,7 +240,10 @@ export function buildMemoryIntegrityReport(opts: {
         opts.imported.ageDays > INVENTORY_MAX_AGE_DAYS));
 
   if (!opts.memorySignals && !integritySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memM4Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -354,6 +360,7 @@ export const memoryIntegrityCollector: Collector = {
       },
       memorySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

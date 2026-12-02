@@ -30,6 +30,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -315,6 +317,7 @@ function resolveInScope(opts: {
   imported: PromptModelVersionRetentionReport["importedResults"];
   promptsPresent: boolean;
   modelPinsPresent: boolean;
+  walkTruncated?: boolean;
 }): ArtifactKind[] {
   const { imported, promptsPresent, modelPinsPresent } = opts;
   if (imported.artifactTypesInUse?.length) {
@@ -490,10 +493,16 @@ export function buildPromptModelVersionRetentionReport(opts: {
   let chgM1Satisfied: boolean | null = null;
 
   if (!aiVersionSignals && !retentionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgM1Satisfied = null;
   } else if (inScope.length === 0 && attestedNeitherInUse(opts.imported)) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgM1Satisfied = null;
     notes.push(
       "Import attests prompts.inUse=false and modelPins.inUse=false — CHG-M1 NOT_APPLICABLE.",
@@ -597,6 +606,7 @@ export const promptModelVersionRetentionCollector: Collector = {
       promptsPresent,
       modelPinsPresent,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

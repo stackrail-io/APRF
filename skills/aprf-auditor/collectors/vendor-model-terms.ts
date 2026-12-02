@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -264,6 +266,7 @@ export function buildVendorModelTermsReport(opts: {
   signals: VendorModelTermsReport["signals"];
   providerSignals: boolean;
   imported: VendorModelTermsReport["importedResults"];
+  walkTruncated?: boolean;
 }): VendorModelTermsReport {
   const notes: string[] = [];
   const termsSignalsPresent =
@@ -329,7 +332,10 @@ export function buildVendorModelTermsReport(opts: {
     !opts.signals.inventoryOrTerms.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -460,6 +466,7 @@ export const vendorModelTermsCollector: Collector = {
       },
       providerSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

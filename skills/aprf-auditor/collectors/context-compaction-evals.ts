@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -193,6 +195,7 @@ export function buildContextCompactionEvalsReport(opts: {
   releaseGates: { found: boolean; refs: string[] };
   compactionSignals: boolean;
   imported: ContextCompactionEvalsReport["importedResults"];
+  walkTruncated?: boolean;
 }): ContextCompactionEvalsReport {
   const notes: string[] = [];
   const evalSignalsPresent = opts.factEvals.found || opts.releaseGates.found;
@@ -260,7 +263,10 @@ export function buildContextCompactionEvalsReport(opts: {
     !evalSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     ctxR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -374,6 +380,7 @@ export const contextCompactionEvalsCollector: Collector = {
       releaseGates: { found: gateRefs.length > 0, refs: gateRefs },
       compactionSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

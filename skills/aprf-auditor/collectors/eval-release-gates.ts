@@ -23,6 +23,8 @@ import {
   walkFiles,
   walkCap,
   SCAN_EXTENSIONS,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -200,6 +202,7 @@ export function buildEvalReleaseGatesReport(opts: {
   safety: { found: boolean; refs: string[] };
   evalSignals: boolean;
   imported: EvalReleaseGatesReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalReleaseGatesReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -262,7 +265,10 @@ export function buildEvalReleaseGatesReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.evalSignals && !gateSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -383,6 +389,7 @@ export const evalReleaseGatesCollector: Collector = {
       safety: { found: safetyRefs.length > 0, refs: safetyRefs },
       evalSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

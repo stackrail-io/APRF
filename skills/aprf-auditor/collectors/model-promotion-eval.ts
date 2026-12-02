@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -180,6 +182,7 @@ export function buildModelPromotionEvalReport(opts: {
   blockGate: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelPromotionEvalReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelPromotionEvalReport {
   const notes: string[] = [];
   const promotionSignalsPresent =
@@ -234,7 +237,10 @@ export function buildModelPromotionEvalReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.modelSignals && !promotionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -337,6 +343,7 @@ export const modelPromotionEvalCollector: Collector = {
       blockGate: { found: blockGateRefs.length > 0, refs: blockGateRefs },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

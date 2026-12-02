@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -203,6 +205,7 @@ export function buildMemoryPoisoningEvalsReport(opts: {
   signals: MemoryPoisoningEvalsReport["signals"];
   memoryOrEvalSignals: boolean;
   imported: MemoryPoisoningEvalsReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryPoisoningEvalsReport {
   const notes: string[] = [];
   const poisoningSignalsPresent =
@@ -273,7 +276,10 @@ export function buildMemoryPoisoningEvalsReport(opts: {
     !poisoningSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -385,6 +391,7 @@ export const memoryPoisoningEvalsCollector: Collector = {
       },
       memoryOrEvalSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

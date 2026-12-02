@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -203,6 +205,7 @@ export function buildModelInventoryReport(opts: {
   intendedUse: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelInventoryReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelInventoryReport {
   const notes: string[] = [];
   const inventorySignalsPresent =
@@ -261,7 +264,10 @@ export function buildModelInventoryReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.modelSignals && !inventorySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modR4Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -371,6 +377,7 @@ export const modelInventoryCollector: Collector = {
       },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

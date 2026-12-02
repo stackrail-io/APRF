@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildModelLicenseProvenanceReport(opts: {
   review: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelLicenseProvenanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelLicenseProvenanceReport {
   const notes: string[] = [];
   const reviewSignalsPresent =
@@ -263,7 +266,10 @@ export function buildModelLicenseProvenanceReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.modelSignals && !reviewSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -372,6 +378,7 @@ export const modelLicenseProvenanceCollector: Collector = {
       review: { found: reviewRefs.length > 0, refs: reviewRefs },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

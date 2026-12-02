@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -164,6 +166,7 @@ export function buildAiTraceSensitiveRedactionReport(opts: {
   syntheticTest: { found: boolean; refs: string[] };
   acl: { found: boolean; refs: string[] };
   imported: AiTraceSensitiveRedactionReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTraceSensitiveRedactionReport {
   const notes: string[] = [];
   const gapNotes: string[] = [];
@@ -224,13 +227,19 @@ export function buildAiTraceSensitiveRedactionReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (notInSensitiveScope) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsM2Satisfied = null;
     notes.push(
       "Imported attestation: traces cannot carry secrets/regulated sensitive data — OBS-M2 not applicable.",
     );
   } else if (!controlSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsM2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -353,6 +362,7 @@ export const aiTraceSensitiveRedactionCollector: Collector = {
       syntheticTest: { found: syntheticTest.length > 0, refs: syntheticTest },
       acl: { found: acl.length > 0, refs: acl },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

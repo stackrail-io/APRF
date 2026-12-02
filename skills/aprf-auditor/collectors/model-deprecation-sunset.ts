@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildModelDeprecationSunsetReport(opts: {
   sunsetDates: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelDeprecationSunsetReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelDeprecationSunsetReport {
   const notes: string[] = [];
   const deprecationSignalsPresent =
@@ -270,7 +273,10 @@ export function buildModelDeprecationSunsetReport(opts: {
     !deprecationSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -379,6 +385,7 @@ export const modelDeprecationSunsetCollector: Collector = {
       sunsetDates: { found: sunsetDateRefs.length > 0, refs: sunsetDateRefs },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

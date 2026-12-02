@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -205,6 +207,7 @@ export function buildQualitySloAutoRollbackReport(opts: {
   testDrill: { found: boolean; refs: string[] };
   aiReleaseSignals: boolean;
   imported: QualitySloAutoRollbackReport["importedResults"];
+  walkTruncated?: boolean;
 }): QualitySloAutoRollbackReport {
   const notes: string[] = [];
   const automationSignalsPresent =
@@ -279,7 +282,10 @@ export function buildQualitySloAutoRollbackReport(opts: {
     !automationSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -394,6 +400,7 @@ export const qualitySloAutoRollbackCollector: Collector = {
       testDrill: { found: testDrillRefs.length > 0, refs: testDrillRefs },
       aiReleaseSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));
