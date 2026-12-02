@@ -21,6 +21,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -94,7 +95,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".py",
       ".ts",
@@ -123,7 +124,7 @@ function detectPromptSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         PROMPT_PATH_RE.test(path) ||
         /\b(system[\s_-]*prompt|prompt[\s_-]*template|chat[\s_-]*prompt)\b/i.test(
@@ -309,7 +310,7 @@ export function buildPromptVersionRegistryReport(opts: {
 export const promptVersionRegistryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
     const registryRefs = collectRefs(

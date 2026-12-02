@@ -22,6 +22,7 @@ import {
   rel,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -99,7 +100,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -116,7 +117,7 @@ function detectAiChangeSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_CHANGE_RE.test(path) ||
         /\b(prompt|model[\s_-]*pin|llm|ai[\s_-]*deploy)\b/i.test(text),
@@ -317,7 +318,7 @@ export function buildRollbackRunbookReport(opts: {
 export const rollbackRunbookCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiChangeSignals = detectAiChangeSignals(ctx.targetPath, maxFiles);
 
     const runbookRefs = collectRefs(

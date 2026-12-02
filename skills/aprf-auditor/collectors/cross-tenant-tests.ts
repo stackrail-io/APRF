@@ -20,6 +20,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -115,7 +116,7 @@ function importDir(ctx: CollectorContext): string {
 
 function collectTestFiles(targetPath: string, maxFiles: number): string[] {
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
   });
   return files.filter((f) => TEST_FILE_RE.test(f));
@@ -126,7 +127,7 @@ function scanIsolationCode(
   maxFiles: number,
 ): { found: boolean; refs: string[]; aiDataRefs: string[] } {
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".js"],
   });
   const refs: string[] = [];
@@ -521,8 +522,8 @@ export function buildCrossTenantReport(
 export const crossTenantTestsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const isolation = scanIsolationCode(ctx.targetPath, ctx.maxFiles ?? 4000);
-    const testFiles = collectTestFiles(ctx.targetPath, ctx.maxFiles ?? 4000);
+    const isolation = scanIsolationCode(ctx.targetPath, walkCap(ctx.maxFiles));
+    const testFiles = collectTestFiles(ctx.targetPath, walkCap(ctx.maxFiles));
     const repoCases: CrossTenantCase[] = [];
     for (const f of testFiles) {
       const text = readText(f, 400_000);

@@ -20,6 +20,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -102,7 +103,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [".md", ".mdx", ".rst", ".txt", ".yml", ".yaml", ".html"],
   });
   for (const f of files) {
@@ -119,7 +120,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         AI_PATH_RE.test(path) ||
         /\b(ChatCompletion|openai|anthropic|bedrock|generateContent|litellm)\b/i.test(
@@ -354,7 +355,7 @@ export function buildPlatformGoldenPathReport(opts: {
 export const platformGoldenPathCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
     const docHits: {
@@ -366,7 +367,7 @@ export const platformGoldenPathCollector: Collector = {
     }[] = [];
 
     const files = walkFiles(ctx.targetPath, {
-      maxFiles: Math.max(maxFiles, 5000),
+      maxFiles,
       extensions: [".md", ".mdx", ".rst", ".txt", ".yml", ".yaml", ".html"],
     });
     for (const f of files) {

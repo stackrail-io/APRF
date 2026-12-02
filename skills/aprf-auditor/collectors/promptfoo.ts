@@ -8,6 +8,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import { importIngestCollector } from "./import-ingest.ts";
 
@@ -15,7 +16,7 @@ export const promptfooCollector: Collector = {
   id: "promptfoo",
   async collect(ctx: CollectorContext) {
     const ingest = await importIngestCollector("promptfoo").collect(ctx);
-    const files = walkFiles(ctx.targetPath, { maxFiles: ctx.maxFiles ?? 4000 });
+    const files = walkFiles(ctx.targetPath, { maxFiles: walkCap(ctx.maxFiles) });
     const nodes: EvidenceNode[] = [...ingest.nodes];
     let i = 0;
     for (const file of files) {

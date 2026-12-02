@@ -22,6 +22,7 @@ import {
   rel,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -95,7 +96,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -112,7 +113,7 @@ function detectRetrievalSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         CTX_PATH_RE.test(path) ||
         /\b(retriev|vector[_-]?store|tool[_-]?result|rag|similarity[_-]?search)\b/i.test(
@@ -323,7 +324,7 @@ export function buildContextSourceAclReport(opts: {
 export const contextSourceAclCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const retrievalSignals = detectRetrievalSignals(ctx.targetPath, maxFiles);
 
     const labelRefs = collectRefs(

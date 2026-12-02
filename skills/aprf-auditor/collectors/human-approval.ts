@@ -15,6 +15,7 @@ import {
   writeReportAndNodes,
   type StatusHint,
 } from "./lib/human-approval-common.ts";
+import { walkCap } from "./lib/fs.ts";
 
 function loadJsonImports(
   ctx: CollectorContext,
@@ -43,7 +44,7 @@ export const humanApprovalGatesCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-approval-gates";
     const RELATED = ["HUM-M1"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const invRefs = collectRefs(
       ctx.targetPath,
@@ -198,7 +199,7 @@ export const humanApprovalAuditCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-approval-audit";
     const RELATED = ["HUM-M2"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const schemaRefs = collectRefs(
       ctx.targetPath,
@@ -319,7 +320,7 @@ export const humanApprovalBypassCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-approval-bypass";
     const RELATED = ["HUM-M3"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const bypassRefs = collectRefs(
       ctx.targetPath,
@@ -429,7 +430,7 @@ export const humanDualControlCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-dual-control";
     const RELATED = ["HUM-M4"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const dualRefs = collectRefs(
       ctx.targetPath,
@@ -554,7 +555,7 @@ export const humanApprovalUiCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-approval-ui";
     const RELATED = ["HUM-R1"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const uiRefs = collectRefs(
       ctx.targetPath,
@@ -663,7 +664,7 @@ export const humanApprovalSlaCollector: Collector = {
   async collect(ctx: CollectorContext) {
     const PLUGIN_ID = "human-approval-sla";
     const RELATED = ["HUM-R3"] as const;
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const signals = detectApprovalSignals(ctx.targetPath, maxFiles);
     const slaRefs = collectRefs(
       ctx.targetPath,

@@ -9,6 +9,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 
 const DOC_HINTS = ["readme", "security", "contributing", "/docs/", "adr"];
@@ -66,7 +67,7 @@ function interesting(relPath: string): boolean {
 export const repoFilesystemCollector: Collector = {
   id: "repo-filesystem",
   async collect(ctx: CollectorContext) {
-    const files = walkFiles(ctx.targetPath, { maxFiles: ctx.maxFiles ?? 4000 });
+    const files = walkFiles(ctx.targetPath, { maxFiles: walkCap(ctx.maxFiles) });
     const nodes: EvidenceNode[] = [];
     let i = 0;
     for (const file of files) {

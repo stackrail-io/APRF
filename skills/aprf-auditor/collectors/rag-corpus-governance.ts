@@ -22,6 +22,7 @@ import {
   rel,
   walkFiles,
   SCAN_EXTENSIONS,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -102,7 +103,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {
@@ -119,7 +120,7 @@ function detectRagSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
       targetPath,
-      Math.min(maxFiles, 2000),
+      maxFiles,
       (path, text) =>
         RAG_PATH_RE.test(path) ||
         CORPUS_RE.test(text) ||
@@ -420,7 +421,7 @@ export function buildRagCorpusGovernanceReport(opts: {
 export const ragCorpusGovernanceCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const ragSignals = detectRagSignals(ctx.targetPath, maxFiles);
 
     const inRagContext = (path: string, text: string) =>

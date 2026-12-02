@@ -21,6 +21,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -92,7 +93,7 @@ function collectRefs(
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -128,7 +129,7 @@ function countTestCases(targetPath: string, maxFiles: number): {
   const refs: string[] = [];
   let caseCount = 0;
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
   });
   for (const f of files) {
@@ -380,11 +381,11 @@ export function buildMemoryIsolationReport(opts: {
 export const memoryIsolationCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const memorySignals =
       collectRefs(
         ctx.targetPath,
-        Math.min(maxFiles, 2000),
+        maxFiles,
         (path, text) => MEMORY_PATH_RE.test(path) || MEMORY_PATH_RE.test(text),
         5,
       ).length > 0;

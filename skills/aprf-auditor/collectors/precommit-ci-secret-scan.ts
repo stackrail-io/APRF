@@ -21,6 +21,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -125,7 +126,7 @@ function collectScanRefs(
   ].map((n) => join(targetPath, n));
 
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 5000),
+    maxFiles,
     extensions: [
       ".yml",
       ".yaml",
@@ -485,7 +486,7 @@ export function buildPrecommitCiSecretScanReport(opts: {
 export const precommitCiSecretScanCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const maxFiles = ctx.maxFiles ?? 8000;
+    const maxFiles = walkCap(ctx.maxFiles);
     const refs = collectScanRefs(ctx.targetPath, maxFiles);
     const imported = loadImported(ctx);
     const report = buildPrecommitCiSecretScanReport({

@@ -233,7 +233,7 @@ function detectScopeSignals(
   const agentRefs: string[] = [];
   const outOfScopeRefs: string[] = [];
   const files = walkFiles(targetPath, {
-    maxFiles: Math.min(maxFiles, 2000),
+    maxFiles,
     extensions: [...SCAN_EXTENSIONS],
   });
   for (const f of files) {

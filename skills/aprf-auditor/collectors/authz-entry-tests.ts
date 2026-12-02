@@ -24,6 +24,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import { discoverRoutes, type ProbeRoute } from "./http-auth-probe.ts";
 import {
@@ -233,7 +234,7 @@ function loadImportedCoverage(ctx: CollectorContext): {
 
 function collectTestFiles(targetPath: string, maxFiles: number): string[] {
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
   });
   return files.filter((f) => TEST_FILE_RE.test(f));
@@ -244,7 +245,7 @@ function scanGuardsInRepo(
   maxFiles: number,
 ): { found: boolean; authzFound: boolean; refs: string[]; authzRefs: string[] } {
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".js"],
   });
   const refs: string[] = [];
@@ -1028,8 +1029,8 @@ export const authzEntryTestsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const { routes, sources } = discoverRoutes(ctx);
-    const codeGuards = scanGuardsInRepo(ctx.targetPath, ctx.maxFiles ?? 4000);
-    const testFiles = collectTestFiles(ctx.targetPath, ctx.maxFiles ?? 4000);
+    const codeGuards = scanGuardsInRepo(ctx.targetPath, walkCap(ctx.maxFiles));
+    const testFiles = collectTestFiles(ctx.targetPath, walkCap(ctx.maxFiles));
     const imported = loadImportedCoverage(ctx);
 
     // Pre-classify privileged routes for optional live probe.

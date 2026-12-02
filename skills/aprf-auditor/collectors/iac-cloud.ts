@@ -12,6 +12,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import { importIngestCollector } from "./import-ingest.ts";
 
@@ -49,7 +50,7 @@ function cloudCollector(cloud: Cloud): Collector {
     async collect(ctx: CollectorContext) {
       const ingest = await importIngestCollector(cloud).collect(ctx);
       const files = walkFiles(ctx.targetPath, {
-        maxFiles: ctx.maxFiles ?? 4000,
+        maxFiles: walkCap(ctx.maxFiles),
         extensions: [".tf", ".bicep", ".json", ".yml", ".yaml", ".ts", ".py"],
       });
       const nodes: EvidenceNode[] = [...ingest.nodes];

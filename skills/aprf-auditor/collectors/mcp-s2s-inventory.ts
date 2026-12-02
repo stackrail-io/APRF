@@ -28,6 +28,7 @@ import {
   redact,
   rel,
   walkFiles,
+  walkCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -214,7 +215,7 @@ function scanCodePolicy(
   maxFiles: number,
 ): McpS2sReport["codePolicy"] {
   const files = walkFiles(targetPath, {
-    maxFiles: Math.max(maxFiles, 6000),
+    maxFiles,
     extensions: [".py", ".ts", ".js", ".tsx", ".jsx"],
   });
   const authTypes = new Set<string>();
@@ -665,7 +666,7 @@ function reportCustomerExcerpt(report: McpS2sReport): string {
 export const mcpS2sInventoryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const codePolicy = scanCodePolicy(ctx.targetPath, ctx.maxFiles ?? 4000);
+    const codePolicy = scanCodePolicy(ctx.targetPath, walkCap(ctx.maxFiles));
     const imported = loadImportInventories(ctx);
     const baseUrl = resolveBaseUrl(ctx);
 
