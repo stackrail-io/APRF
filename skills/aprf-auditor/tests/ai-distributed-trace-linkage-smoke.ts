@@ -105,6 +105,21 @@ async function main() {
     if (r3.summary.statusHint !== "fail" || r3.summary.obsM1Satisfied !== false) {
       throw new Error(`fail expected: ${JSON.stringify(r3.summary)}`);
     }
+    if (r3.signals.traceConfig.found || r3.signals.modelSpans.found) {
+      throw new Error(
+        `docs/ must not count as trace control evidence: ${JSON.stringify(r3.signals)}`,
+      );
+    }
+
+    const tEmpty = join(root, "t-empty");
+    mkdirSync(join(tEmpty, "src"), { recursive: true });
+    writeFileSync(join(tEmpty, "src", "app.py"), "print(1)\n");
+    const rEmpty = await run(tEmpty, join(root, "o-empty"));
+    if (rEmpty.summary.statusHint !== "not_demonstrated") {
+      throw new Error(
+        `in-scope app with no traces must be NOT_DEMONSTRATED: ${JSON.stringify(rEmpty.summary)}`,
+      );
+    }
 
     console.log("ai-distributed-trace-linkage smoke OK");
   } finally {

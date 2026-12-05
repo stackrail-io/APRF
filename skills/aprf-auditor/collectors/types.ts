@@ -46,6 +46,24 @@ export function missingCoreSurfaceStatus(
   return "not_demonstrated";
 }
 
+/**
+ * Same as {@link missingCoreSurfaceStatus}, but a truncated walk can never N/A
+ * (the applicable surface may sit past `--max-files`).
+ */
+export function missingCoreSurfaceStatusForWalk(
+  walkTruncated: boolean,
+  notes: string[],
+  systemType?: string,
+): "not_demonstrated" | "not_applicable" {
+  if (walkTruncated) {
+    notes.push(
+      "Walk truncated before confirming no applicable surface — cannot N/A.",
+    );
+    return "not_demonstrated";
+  }
+  return missingCoreSurfaceStatus(systemType);
+}
+
 export interface CollectorContext {
   targetPath: string;
   outputDir: string;

@@ -356,7 +356,7 @@ jobs:
     const fakeSk = `sk-${"a".repeat(24)}`;
     writeFileSync(
       join(tFp, "src", "docs.py"),
-      `"""Example usage\n${fakeSk}\n"""\n# ${fakeSk}\napi_key = "xxxxxxxxxxxxxxxxxxxxxxxxxx"\n`,
+      `"""Example usage\n${fakeSk}\n"""\napi_key = "xxxxxxxxxxxxxxxxxxxxxxxxxx"\n`,
     );
     writeFileSync(
       join(tFp, "src", "algolia.ts"),
@@ -368,7 +368,11 @@ jobs:
     );
     writeFileSync(
       join(tFp, "litellm", "key_management_endpoints.py"),
-      `def create_key():\n    """Example\n    ${fakeSk}\n    """\n    return True\n`,
+      `def create_key():\n    """Example\n    ${"padding ".repeat(80)}\n    ${fakeSk}\n    """\n    return True\n`,
+    );
+    writeFileSync(
+      join(tFp, "src", "pem_end_only.py"),
+      `print("""-----BEGIN PRIVATE KEY-----\\n-----END PRIVATE KEY-----""")\n`,
     );
     mkdirSync(join(tFp, "testdata"), { recursive: true });
     writeFileSync(
@@ -388,6 +392,46 @@ jobs:
     if ((rFp.summary.embeddedInPromptsOrFixtures ?? 0) < 1) {
       throw new Error(
         `testdata/fixture heuristic hits must stay visible: ${JSON.stringify(rFp.summary)}`,
+      );
+    }
+
+    const tCommentLeak = join(root, "t-comment-leak");
+    mkdirSync(join(tCommentLeak, "src"), { recursive: true });
+    writeFileSync(
+      join(tCommentLeak, "src", "old.py"),
+      `# KEY = "${fakeAwsKey}"\nprint("ok")\n`,
+    );
+    const rCommentLeak = await run(tCommentLeak, join(root, "o-comment-leak"));
+    if (rCommentLeak.summary.statusHint !== "fail") {
+      throw new Error(
+        `commented-out AWS key must FAIL: ${JSON.stringify(rCommentLeak.summary)} ${JSON.stringify(rCommentLeak.embeddedFindings)}`,
+      );
+    }
+
+    const tTrailExample = join(root, "t-trail-example");
+    mkdirSync(join(tTrailExample, "src"), { recursive: true });
+    writeFileSync(
+      join(tTrailExample, "src", "config.py"),
+      `KEY = "${fakeAwsKey}"  # see docs example later\n`,
+    );
+    const rTrailExample = await run(tTrailExample, join(root, "o-trail-example"));
+    if (rTrailExample.summary.statusHint !== "fail") {
+      throw new Error(
+        `trailing "example" must not hide a real key: ${JSON.stringify(rTrailExample.summary)}`,
+      );
+    }
+
+    const tPemBody = join(root, "t-pem-body");
+    mkdirSync(join(tPemBody, "src"), { recursive: true });
+    const pemBody = "A".repeat(80);
+    writeFileSync(
+      join(tPemBody, "src", "key.py"),
+      `-----BEGIN PRIVATE KEY-----\n${pemBody}\n-----END PRIVATE KEY-----\n`,
+    );
+    const rPemBody = await run(tPemBody, join(root, "o-pem-body"));
+    if (rPemBody.summary.statusHint !== "fail") {
+      throw new Error(
+        `PEM with a real-looking body must FAIL: ${JSON.stringify(rPemBody.summary)}`,
       );
     }
 
