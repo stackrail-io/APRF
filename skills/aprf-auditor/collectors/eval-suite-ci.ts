@@ -8,7 +8,6 @@
 import { writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
 import {
-  missingCoreSurfaceStatus,
   missingCoreSurfaceStatusForWalk,
   type Collector,
   type CollectorContext,
@@ -225,12 +224,19 @@ export function buildEvalSuiteCiReport(opts: {
 }): EvalSuiteCiReport {
   const notes: string[] = [];
   const suiteSignalsPresent = opts.suites.found;
+  const emptySurface =
+    !opts.evalSignals && !suiteSignalsPresent && !opts.imported.found;
+  const emptyHint = emptySurface
+    ? missingCoreSurfaceStatusForWalk(
+        Boolean(opts.walkTruncated),
+        notes,
+        opts.systemType,
+      )
+    : null;
   const emptyLabel =
-    missingCoreSurfaceStatus(opts.systemType) === "not_applicable"
-      ? "NOT_APPLICABLE"
-      : "NOT_DEMONSTRATED";
+    emptyHint === "not_applicable" ? "NOT_APPLICABLE" : "NOT_DEMONSTRATED";
 
-  if (!opts.evalSignals && !suiteSignalsPresent && !opts.imported.found) {
+  if (emptySurface) {
     notes.push(
       `No eval suite signals — EVL-M1 is ${emptyLabel} until a versioned offline suite or measured import is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
     );
@@ -281,12 +287,8 @@ export function buildEvalSuiteCiReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
-  if (!opts.evalSignals && !suiteSignalsPresent && !opts.imported.found) {
-    statusHint = missingCoreSurfaceStatusForWalk(
-      Boolean(opts.walkTruncated),
-      notes,
-      opts.systemType,
-    );
+  if (emptySurface) {
+    statusHint = emptyHint!;
     evlM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";

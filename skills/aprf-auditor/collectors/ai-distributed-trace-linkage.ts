@@ -8,7 +8,6 @@
 import { writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
 import {
-  missingCoreSurfaceStatus,
   missingCoreSurfaceStatusForWalk,
   type Collector,
   type CollectorContext,
@@ -209,12 +208,18 @@ export function buildAiDistributedTraceLinkageReport(opts: {
     opts.modelSpans.found ||
     opts.toolSpans.found ||
     opts.outcomeLinkage.found;
+  const emptySurface = !linkageSignalsPresent && !opts.imported.found;
+  const emptyHint = emptySurface
+    ? missingCoreSurfaceStatusForWalk(
+        Boolean(opts.walkTruncated),
+        notes,
+        opts.systemType,
+      )
+    : null;
   const emptyLabel =
-    missingCoreSurfaceStatus(opts.systemType) === "not_applicable"
-      ? "NOT_APPLICABLE"
-      : "NOT_DEMONSTRATED";
+    emptyHint === "not_applicable" ? "NOT_APPLICABLE" : "NOT_DEMONSTRATED";
 
-  if (!linkageSignalsPresent && !opts.imported.found) {
+  if (emptySurface) {
     notes.push(
       `No AI distributed-trace linkage signals — OBS-M1 is ${emptyLabel} until instrumentation or a measured import is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
     );
@@ -268,12 +273,8 @@ export function buildAiDistributedTraceLinkageReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
-  if (!linkageSignalsPresent && !opts.imported.found) {
-    statusHint = missingCoreSurfaceStatusForWalk(
-      Boolean(opts.walkTruncated),
-      notes,
-      opts.systemType,
-    );
+  if (emptySurface) {
+    statusHint = emptyHint!;
     obsM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";

@@ -435,6 +435,45 @@ jobs:
       );
     }
 
+    const tPemEscaped = join(root, "t-pem-escaped");
+    mkdirSync(join(tPemEscaped, "src"), { recursive: true });
+    writeFileSync(
+      join(tPemEscaped, "src", "key.json"),
+      `{"pem":"-----BEGIN PRIVATE KEY-----\\n${pemBody}\\n-----END PRIVATE KEY-----"}`,
+    );
+    const rPemEscaped = await run(tPemEscaped, join(root, "o-pem-escaped"));
+    if (rPemEscaped.summary.statusHint !== "fail") {
+      throw new Error(
+        `JSON-escaped PEM body must FAIL: ${JSON.stringify(rPemEscaped.summary)}`,
+      );
+    }
+
+    const tPemEnc = join(root, "t-pem-enc");
+    mkdirSync(join(tPemEnc, "src"), { recursive: true });
+    writeFileSync(
+      join(tPemEnc, "src", "key.py"),
+      `-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: DES-EDE3-CBC,0123456789ABCDEF\n\n${pemBody}\n-----END RSA PRIVATE KEY-----\n`,
+    );
+    const rPemEnc = await run(tPemEnc, join(root, "o-pem-enc"));
+    if (rPemEnc.summary.statusHint !== "fail") {
+      throw new Error(
+        `encrypted PEM with Proc-Type metadata must FAIL: ${JSON.stringify(rPemEnc.summary)}`,
+      );
+    }
+
+    const tClosedDoc = join(root, "t-closed-doc");
+    mkdirSync(join(tClosedDoc, "src"), { recursive: true });
+    writeFileSync(
+      join(tClosedDoc, "src", "mod.py"),
+      `"""Closed module docstring."""\n# Example configuration\n${"padding ".repeat(80)}\nKEY = "${fakeAwsKey}"\n`,
+    );
+    const rClosedDoc = await run(tClosedDoc, join(root, "o-closed-doc"));
+    if (rClosedDoc.summary.statusHint !== "fail") {
+      throw new Error(
+        `key after a closed docstring must FAIL: ${JSON.stringify(rClosedDoc.summary)} ${JSON.stringify(rClosedDoc.embeddedFindings)}`,
+      );
+    }
+
     const tExampleProp = join(root, "t-example-prop");
     mkdirSync(join(tExampleProp, "src"), { recursive: true });
     writeFileSync(

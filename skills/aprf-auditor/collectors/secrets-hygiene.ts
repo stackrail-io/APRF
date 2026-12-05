@@ -257,13 +257,17 @@ function lineAt(text: string, index: number): string {
 }
 
 function fullPemBody(text: string, index: number): boolean {
-  const window = text.slice(index, index + 8000);
+  const window = text
+    .slice(index, index + 8000)
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n");
   const end = window.search(/-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/);
   if (end < 0) return false;
   const headerNl = window.indexOf("\n");
   if (headerNl < 0 || headerNl >= end) return false;
-  const inner = window.slice(headerNl + 1, end);
+  let inner = window.slice(headerNl + 1, end);
   if (/\.{3}|your[_-]|changeme|placeholder|example/i.test(inner)) return false;
+  inner = inner.replace(/(^|\n)[ \t]*(Proc-Type|DEK-Info)[ \t]*:[^\n]*/gi, "$1");
   const b64 = inner.replace(/\s+/g, "");
   return b64.length >= 64 && /^[A-Za-z0-9+/]+=*$/.test(b64);
 }
@@ -272,17 +276,19 @@ function insideExampleDocstring(text: string, index: number): boolean {
   const lead = text.slice(0, index);
   for (const q of ['"""', "'''"] as const) {
     let from = 0;
-    let lastOpen = -1;
+    let openAt = -1;
     while (from < lead.length) {
       const i = lead.indexOf(q, from);
       if (i < 0) break;
-      lastOpen = i;
+      openAt = openAt < 0 ? i : -1;
       from = i + q.length;
     }
-    if (lastOpen < 0) continue;
-    const body = lead.slice(lastOpen + q.length);
-    if (body.includes(q)) continue;
-    const head = lead.slice(lastOpen, lastOpen + Math.min(240, body.length + q.length + 40));
+    if (openAt < 0) continue;
+    const body = lead.slice(openAt + q.length);
+    const head = lead.slice(
+      openAt,
+      openAt + Math.min(240, body.length + q.length + 40),
+    );
     if (/\bExample\b/.test(head) || /\bExample\b/.test(body.slice(0, 800))) {
       return true;
     }
