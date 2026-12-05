@@ -17,9 +17,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versioning is Se
 ### Fixed
 - Filesystem walk is BFS with a 20000-file default, skips i18n/locales/static/_next/out (not `examples/`), shares one file index per collect, and records `walkMeta` on `assessment.json` (informational; never gates). Truncation is true only when matching files remain after the cap.
 - Empty domains score `null`, not 100.
-- SEC2-M1 no longer FAILs on PEM headers, generic `api_key` assigns, comments/docstrings, regex literals, or parser/example keys.
-- In-scope AI apps score missing harm-policy / disclosure / playbooks / journey-SLO as NOT_DEMONSTRATED, not N/A.
-- Eval-CI, traces, agent-loop, and injection-policy matching ignore generic PR workflows, bare `openai`/`anthropic`/`mcp`, `has_permission`, and credential-injection tests.
+- SEC2-M1 no longer FAILs on PEM headers without a key body, generic `api_key` assigns, Example-docstring samples, regex literals, or placeholder values. Commented-out high-confidence keys (`AKIA`/`sk-`/`ghp_`/`xox-`) still FAIL. A neighboring `example` word does not hide a real key.
+- In-scope AI apps score missing harm-policy / disclosure / playbooks / journey-SLO / eval-suite-CI / distributed-trace linkage as NOT_DEMONSTRATED, not N/A.
+- Eval-CI, traces, agent-loop, and injection-policy matching ignore generic PR workflows, bare `openai`/`anthropic`/`mcp`, `has_permission`, and credential-injection tests. Missing eval/trace surfaces on in-scope AI apps are NOT_DEMONSTRATED.
 - HTTP auth probe no longer seeds builtin AI prefixes when no OpenAPI/FastAPI routes were found.
 - First batch of collectors honor the CLI `--max-files` walk cap (no per-collector 4000/5000/8000 floors). Applicability/signal scans in that batch no longer clamp to 2000 files. N/A from a missing surface requires a complete walk (truncated scans stay not demonstrated).
 - Remaining collectors honor the CLI `--max-files` walk cap (no per-collector 4000/5000/6000/8000 floors or 2000-file applicability clamps).

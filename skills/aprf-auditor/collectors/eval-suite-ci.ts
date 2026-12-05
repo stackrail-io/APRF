@@ -7,15 +7,17 @@
  */
 import { writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
-import type {
-  Collector,
-  CollectorContext,
-  CollectorResult,
-  EvidenceNode,
+import {
+  missingCoreSurfaceStatus,
+  missingCoreSurfaceStatusForWalk,
+  type Collector,
+  type CollectorContext,
+  type CollectorResult,
+  type EvidenceNode,
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   listImportFiles,
   readText,
   redact,
@@ -24,7 +26,6 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkTruncatedSinceCap,
-  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -133,7 +134,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -220,13 +221,18 @@ export function buildEvalSuiteCiReport(opts: {
   evalSignals: boolean;
   imported: EvalSuiteCiReport["importedResults"];
   walkTruncated?: boolean;
+  systemType?: string;
 }): EvalSuiteCiReport {
   const notes: string[] = [];
   const suiteSignalsPresent = opts.suites.found;
+  const emptyLabel =
+    missingCoreSurfaceStatus(opts.systemType) === "not_applicable"
+      ? "NOT_APPLICABLE"
+      : "NOT_DEMONSTRATED";
 
   if (!opts.evalSignals && !suiteSignalsPresent && !opts.imported.found) {
     notes.push(
-      "No eval/AI signals — EVL-M1 may be NOT_APPLICABLE if there are no critical AI customer journeys.",
+      `No eval suite signals — EVL-M1 is ${emptyLabel} until a versioned offline suite or measured import is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
     );
   }
   if (suiteSignalsPresent) {
@@ -276,9 +282,10 @@ export function buildEvalSuiteCiReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.evalSignals && !suiteSignalsPresent && !opts.imported.found) {
-    statusHint = absentSurfaceStatus(
+    statusHint = missingCoreSurfaceStatusForWalk(
       Boolean(opts.walkTruncated),
       notes,
+      opts.systemType,
     );
     evlM1Satisfied = null;
   } else if (measuredFail) {
@@ -385,6 +392,7 @@ export const evalSuiteCiCollector: Collector = {
       evalSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
+      systemType: ctx.systemType,
     });
 
     ensureDir(importDir(ctx));
