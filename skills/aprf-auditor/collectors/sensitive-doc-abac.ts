@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -185,6 +187,7 @@ export function buildSensitiveDocAbacReport(opts: {
   abacPolicy: { found: boolean; refs: string[] };
   denyTests: { found: boolean; refs: string[] };
   imported: SensitiveDocAbacReport["importedResults"];
+  walkTruncated?: boolean;
 }): SensitiveDocAbacReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -256,7 +259,10 @@ export function buildSensitiveDocAbacReport(opts: {
     opts.imported.sensitiveDocumentClassesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authzM4Satisfied = null;
     notes.push(
       "Imported sensitiveDocumentClassesPresent=false — AUTHZ-M4 NOT_APPLICABLE.",
@@ -369,6 +375,7 @@ export const sensitiveDocAbacCollector: Collector = {
       abacPolicy: { found: abacRefs.length > 0, refs: abacRefs },
       denyTests: { found: denyRefs.length > 0, refs: denyRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

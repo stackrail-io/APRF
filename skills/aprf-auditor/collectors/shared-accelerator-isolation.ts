@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -171,6 +173,7 @@ export function buildSharedAcceleratorIsolationReport(opts: {
   isolationControls: { found: boolean; refs: string[] };
   capacityOrIsolationTest: { found: boolean; refs: string[] };
   imported: SharedAcceleratorIsolationReport["importedResults"];
+  walkTruncated?: boolean;
 }): SharedAcceleratorIsolationReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -244,7 +247,10 @@ export function buildSharedAcceleratorIsolationReport(opts: {
     opts.imported.sharedAiAcceleratorInfrastructurePresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     infM4Satisfied = null;
     notes.push(
       "Imported sharedAiAcceleratorInfrastructurePresent=false — INF-M4 NOT_APPLICABLE (managed API / CPU-only / single-tenant / dedicated GPU, or equivalent).",
@@ -380,6 +386,7 @@ export const sharedAcceleratorIsolationCollector: Collector = {
         },
         capacityOrIsolationTest: { found: testRefs.length > 0, refs: testRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(sharedRefs.length || isolationRefs.length || testRefs.length

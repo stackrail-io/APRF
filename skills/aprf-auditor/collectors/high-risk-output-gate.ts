@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -171,6 +173,7 @@ export function buildHighRiskOutputGateReport(opts: {
   contract: { found: boolean; refs: string[] };
   inventory: { found: boolean; refs: string[] };
   imported: HighRiskOutputGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): HighRiskOutputGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -229,7 +232,10 @@ export function buildHighRiskOutputGateReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     secM2Satisfied = null;
     notes.push(
       "Imported highRiskSideEffectPathsPresent=false — SEC-M2 NOT_APPLICABLE.",
@@ -336,6 +342,7 @@ export const highRiskOutputGateCollector: Collector = {
       contract: { found: contractRefs.length > 0, refs: contractRefs },
       inventory: { found: inventoryRefs.length > 0, refs: inventoryRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

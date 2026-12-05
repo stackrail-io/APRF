@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildRollbackRunbookReport(opts: {
   drill: { found: boolean; refs: string[] };
   aiChangeSignals: boolean;
   imported: RollbackRunbookReport["importedResults"];
+  walkTruncated?: boolean;
 }): RollbackRunbookReport {
   const notes: string[] = [];
   const runbookSignalsPresent =
@@ -250,7 +253,10 @@ export function buildRollbackRunbookReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiChangeSignals && !runbookSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -357,6 +363,7 @@ export const rollbackRunbookCollector: Collector = {
       drill: { found: drillRefs.length > 0, refs: drillRefs },
       aiChangeSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

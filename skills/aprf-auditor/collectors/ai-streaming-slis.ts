@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS_DOCS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildAiStreamingSlisReport(opts: {
   alert: { found: boolean; refs: string[] };
   retention: { found: boolean; refs: string[] };
   imported: AiStreamingSlisReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiStreamingSlisReport {
   const notes: string[] = [];
   const streamingSignalsPresent =
@@ -253,7 +256,10 @@ export function buildAiStreamingSlisReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!streamingSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     perfR3Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -376,6 +382,7 @@ export const aiStreamingSlisCollector: Collector = {
       alert: { found: alert.length > 0, refs: alert },
       retention: { found: retention.length > 0, refs: retention },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

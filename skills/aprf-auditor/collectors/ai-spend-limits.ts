@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -182,6 +184,7 @@ export function buildAiSpendLimitsReport(opts: {
   enforceTests: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiSpendLimitsReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiSpendLimitsReport {
   const notes: string[] = [];
   const limitPresent = opts.limits.found;
@@ -224,7 +227,10 @@ export function buildAiSpendLimitsReport(opts: {
       (opts.imported.ageDays !== null && opts.imported.ageDays > 90));
 
   if (!opts.aiSignals && !limitPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     costM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -317,6 +323,7 @@ export const aiSpendLimitsCollector: Collector = {
       enforceTests: { found: enforceRefs.length > 0, refs: enforceRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

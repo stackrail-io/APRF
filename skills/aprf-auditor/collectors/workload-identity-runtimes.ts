@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -233,6 +235,7 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
   staticKeys: { found: boolean; refs: string[] };
   traces: { found: boolean; refs: string[] };
   imported: WorkloadIdentityRuntimesReport["importedResults"];
+  walkTruncated?: boolean;
 }): WorkloadIdentityRuntimesReport {
   const notes: string[] = [];
   const gapNotes: string[] = [];
@@ -326,7 +329,10 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
   }
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authnR2Satisfied = null;
     pushInfo(
       "Imported selfHostedModelRuntimesPresent=false — AUTHN-R2 NOT_APPLICABLE.",
@@ -445,6 +451,7 @@ export const workloadIdentityRuntimesCollector: Collector = {
       staticKeys: { found: staticRefs.length > 0, refs: staticRefs },
       traces: { found: traceRefs.length > 0, refs: traceRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

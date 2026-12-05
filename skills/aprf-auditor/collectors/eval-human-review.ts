@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -202,6 +204,7 @@ export function buildEvalHumanReviewReport(opts: {
   adjudication: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: EvalHumanReviewReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalHumanReviewReport {
   const notes: string[] = [];
   const reviewSignalsPresent =
@@ -265,7 +268,10 @@ export function buildEvalHumanReviewReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !reviewSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -377,6 +383,7 @@ export const evalHumanReviewCollector: Collector = {
       },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

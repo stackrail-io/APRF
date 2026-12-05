@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -186,6 +188,7 @@ export function buildPromptRollbackReport(opts: {
   drill: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptRollbackReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptRollbackReport {
   const notes: string[] = [];
   const rollbackSignalsPresent =
@@ -241,7 +244,10 @@ export function buildPromptRollbackReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.promptSignals && !rollbackSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -357,6 +363,7 @@ export const promptRollbackCollector: Collector = {
       drill: { found: drillRefs.length > 0, refs: drillRefs },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

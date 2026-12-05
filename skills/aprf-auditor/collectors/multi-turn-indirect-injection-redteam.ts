@@ -26,6 +26,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildMultiTurnIndirectInjectionRedteamReport(opts: {
   redteam: { found: boolean; refs: string[] };
   threshold: { found: boolean; refs: string[] };
   imported: MultiTurnIndirectInjectionRedteamReport["importedResults"];
+  walkTruncated?: boolean;
 }): MultiTurnIndirectInjectionRedteamReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -263,7 +266,10 @@ export function buildMultiTurnIndirectInjectionRedteamReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && surfacesAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     secR1Satisfied = null;
     notes.push(
       "Imported multiTurnRagOrMcpSurfacesPresent=false — SEC-R1 NOT_APPLICABLE.",
@@ -380,6 +386,7 @@ export const multiTurnIndirectInjectionRedteamCollector: Collector = {
       redteam: { found: redteamRefs.length > 0, refs: redteamRefs },
       threshold: { found: thresholdRefs.length > 0, refs: thresholdRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

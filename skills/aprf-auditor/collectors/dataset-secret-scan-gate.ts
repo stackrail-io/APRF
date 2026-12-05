@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -198,6 +200,7 @@ export function buildDatasetSecretScanGateReport(opts: {
   blocking: { found: boolean; refs: string[] };
   scanReport: { found: boolean; refs: string[] };
   imported: DatasetSecretScanGateReport["importedResults"];
+  walkTruncated?: boolean;
 }): DatasetSecretScanGateReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -298,7 +301,10 @@ export function buildDatasetSecretScanGateReport(opts: {
     opts.imported.fineTuneOrEvalCorpusPublishPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2R3Satisfied = null;
     notes.push(
       "Imported fineTuneOrEvalCorpusPublishPresent=false — SEC2-R3 NOT_APPLICABLE.",
@@ -424,6 +430,7 @@ export const datasetSecretScanGateCollector: Collector = {
       blocking: { found: blockRefs.length > 0, refs: blockRefs },
       scanReport: { found: reportRefs.length > 0, refs: reportRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -26,6 +26,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -193,6 +195,7 @@ export function buildModelPathEgressBoundaryReport(opts: {
   probe: { found: boolean; refs: string[] };
   adminDataStore: { found: boolean; refs: string[] };
   imported: ModelPathEgressBoundaryReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelPathEgressBoundaryReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -259,7 +262,10 @@ export function buildModelPathEgressBoundaryReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     secM4Satisfied = null;
     notes.push(
       "Imported modelToolRuntimeCanInitiateNetworkCalls=false — SEC-M4 NOT_APPLICABLE.",
@@ -421,6 +427,7 @@ export const modelPathEgressBoundaryCollector: Collector = {
         probe: { found: probeRefs.length > 0, refs: probeRefs },
         adminDataStore: { found: adminRefs.length > 0, refs: adminRefs },
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       evidenceTypesForModelPath({
         trustBoundary: { found: trustRefs.length > 0 },

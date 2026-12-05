@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildAiTimeoutsRetriesReport(opts: {
   verify: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: AiTimeoutsRetriesReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTimeoutsRetriesReport {
   const notes: string[] = [];
   const timeoutOrRetryPresent = opts.timeout.found || opts.retry.found;
@@ -249,7 +252,10 @@ export function buildAiTimeoutsRetriesReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !timeoutOrRetryPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     relM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -378,6 +384,7 @@ export const aiTimeoutsRetriesCollector: Collector = {
       verify: { found: verifyRefs.length > 0, refs: verifyRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

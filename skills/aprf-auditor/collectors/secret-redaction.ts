@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -284,6 +286,7 @@ export function buildSecretRedactionReport(opts: {
   config: { found: boolean; refs: string[] };
   canary: { found: boolean; refs: string[] };
   imported: SecretRedactionReport["importedResults"];
+  walkTruncated?: boolean;
 }): SecretRedactionReport {
   const notes: string[] = [];
   const gateSignalsPresent = opts.config.found || opts.canary.found;
@@ -373,7 +376,10 @@ export function buildSecretRedactionReport(opts: {
     opts.imported.productionLoggingOrTracingPipelinesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2M2Satisfied = null;
     notes.push(
       "Imported productionLoggingOrTracingPipelinesPresent=false — SEC2-M2 NOT_APPLICABLE.",
@@ -485,6 +491,7 @@ export const secretRedactionCollector: Collector = {
       config,
       canary,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

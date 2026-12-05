@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -207,6 +209,7 @@ export function buildMemoryPromotionArchitectureReport(opts: {
   signals: MemoryPromotionArchitectureReport["signals"];
   memorySignals: boolean;
   imported: MemoryPromotionArchitectureReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryPromotionArchitectureReport {
   const notes: string[] = [];
   const architectureSignalsPresent =
@@ -277,7 +280,10 @@ export function buildMemoryPromotionArchitectureReport(opts: {
     !architectureSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -404,6 +410,7 @@ export const memoryPromotionArchitectureCollector: Collector = {
       },
       memorySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

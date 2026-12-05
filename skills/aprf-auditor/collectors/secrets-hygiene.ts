@@ -23,6 +23,8 @@ import {
   rel,
   walkCap,
   walkFiles,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { withReportEvidenceTypes } from "./lib/evidence-types.ts";
 import {
@@ -660,6 +662,7 @@ export function buildSecretsReport(opts: {
   scan: { found: boolean; refs: string[] };
   embedded: EmbeddedFinding[];
   imported: SecretsHygieneReport["importedResults"];
+  walkTruncated?: boolean;
 }): SecretsHygieneReport {
   const notes: string[] = [];
   const gateSignalsPresent = opts.manager.found || opts.scan.found;
@@ -800,7 +803,10 @@ export function buildSecretsReport(opts: {
     opts.imported.productionRuntimeSecretsPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2M1Satisfied = null;
     notes.push(
       "Imported productionRuntimeSecretsPresent=false — SEC2-M1 NOT_APPLICABLE.",
@@ -929,6 +935,7 @@ export const secretsHygieneCollector: Collector = {
         scan,
         embedded,
         imported,
+        walkTruncated: walkTruncatedSinceCap(),
       }),
       [
         ...(manager.found || scan.found || embedded.length > 0

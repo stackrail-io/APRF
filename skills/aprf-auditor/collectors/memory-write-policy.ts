@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -173,6 +175,7 @@ export function buildMemoryWritePolicyReport(opts: {
   signals: MemoryWritePolicyReport["signals"];
   durableMemorySignals: boolean;
   imported: MemoryWritePolicyReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryWritePolicyReport {
   const notes: string[] = [];
   const writePolicySignalsPresent =
@@ -236,7 +239,10 @@ export function buildMemoryWritePolicyReport(opts: {
     !writePolicySignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -347,6 +353,7 @@ export const memoryWritePolicyCollector: Collector = {
       },
       durableMemorySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -227,6 +229,7 @@ export function buildTrainServeSkewMonitorReport(opts: {
   signals: TrainServeSkewMonitorReport["signals"];
   pipelineSignals: boolean;
   imported: TrainServeSkewMonitorReport["importedResults"];
+  walkTruncated?: boolean;
 }): TrainServeSkewMonitorReport {
   const notes: string[] = [];
   const skewSignalsPresent =
@@ -295,7 +298,10 @@ export function buildTrainServeSkewMonitorReport(opts: {
     !opts.signals.skewMonitor.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -415,6 +421,7 @@ export const trainServeSkewMonitorCollector: Collector = {
       },
       pipelineSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

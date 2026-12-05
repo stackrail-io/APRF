@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -169,6 +171,7 @@ export function buildAiTokenCostAttributionReport(opts: {
   featureLabel: { found: boolean; refs: string[] };
   tenantLabel: { found: boolean; refs: string[] };
   imported: AiTokenCostAttributionReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTokenCostAttributionReport {
   const notes: string[] = [];
   const attributionSignalsPresent =
@@ -236,7 +239,10 @@ export function buildAiTokenCostAttributionReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!attributionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     obsR4Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -339,6 +345,7 @@ export const aiTokenCostAttributionCollector: Collector = {
       featureLabel: { found: featureLabel.length > 0, refs: featureLabel },
       tenantLabel: { found: tenantLabel.length > 0, refs: tenantLabel },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

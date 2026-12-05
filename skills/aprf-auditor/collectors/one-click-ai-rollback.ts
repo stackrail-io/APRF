@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -182,6 +184,7 @@ export function buildOneClickAiRollbackReport(opts: {
   exercise: { found: boolean; refs: string[] };
   aiReleaseSignals: boolean;
   imported: OneClickAiRollbackReport["importedResults"];
+  walkTruncated?: boolean;
 }): OneClickAiRollbackReport {
   const notes: string[] = [];
   const oneClickSignalsPresent =
@@ -231,7 +234,10 @@ export function buildOneClickAiRollbackReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiReleaseSignals && !oneClickSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -332,6 +338,7 @@ export const oneClickAiRollbackCollector: Collector = {
       exercise: { found: exerciseRefs.length > 0, refs: exerciseRefs },
       aiReleaseSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

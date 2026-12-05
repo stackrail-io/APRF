@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -217,6 +219,7 @@ export function buildPlatformOwnershipSupportReport(opts: {
   slaSignals: PlatformOwnershipSupportReport["slaSignals"];
   aiSignals: boolean;
   imported: PlatformOwnershipSupportReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformOwnershipSupportReport {
   const notes: string[] = [];
   const ownerAndChannelPresent =
@@ -293,7 +296,10 @@ export function buildPlatformOwnershipSupportReport(opts: {
     !opts.supportChannel.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxR4Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -428,6 +434,7 @@ export const platformOwnershipSupportCollector: Collector = {
       slaSignals: { found: slaRefs.length > 0, refs: slaRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

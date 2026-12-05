@@ -29,6 +29,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -485,6 +487,7 @@ export function buildReport(
     baseUrl: string | null;
     measuredAt?: string | null;
     productionMcpOrAiS2sConnectionsPresent?: boolean | null;
+    walkTruncated?: boolean;
   },
 ): McpS2sReport {
   const scored = opts.connections.map((c, i) =>
@@ -532,7 +535,10 @@ export function buildReport(
   let statusHint: McpS2sReport["summary"]["statusHint"];
 
   if (scopeAbsent && opts.inventorySource.length > 0) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authnM2Satisfied = null;
     notes.push(
       "Imported productionMcpOrAiS2sConnectionsPresent=false — AUTHN-M2 NOT_APPLICABLE.",
@@ -666,7 +672,8 @@ function reportCustomerExcerpt(report: McpS2sReport): string {
 export const mcpS2sInventoryCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const codePolicy = scanCodePolicy(ctx.targetPath, walkCap(ctx.maxFiles));
+    const maxFiles = walkCap(ctx.maxFiles);
+    const codePolicy = scanCodePolicy(ctx.targetPath, maxFiles);
     const imported = loadImportInventories(ctx);
     const baseUrl = resolveBaseUrl(ctx);
 
@@ -829,6 +836,7 @@ export const mcpS2sInventoryCollector: Collector = {
       baseUrl: baseUrl ?? null,
       measuredAt,
       productionMcpOrAiS2sConnectionsPresent,
+      walkTruncated: walkTruncatedSinceCap(),
     });
     if (authVia) {
       report.notes.push(

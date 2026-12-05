@@ -24,6 +24,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -286,6 +288,7 @@ export function buildShortLivedAgentTokensReport(opts: {
   promptSecrets: { found: boolean; refs: string[] };
   secretScan: { found: boolean; refs: string[] };
   imported: ShortLivedAgentTokensReport["importedResults"];
+  walkTruncated?: boolean;
 }): ShortLivedAgentTokensReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -376,7 +379,10 @@ export function buildShortLivedAgentTokensReport(opts: {
   }
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authnR1Satisfied = null;
     notes.push(
       "Imported agentToolCredentialsInProductionPromptsOrConfigPresent=false — AUTHN-R1 NOT_APPLICABLE.",
@@ -494,6 +500,7 @@ export const shortLivedAgentTokensCollector: Collector = {
       },
       secretScan: { found: scanRefs.length > 0, refs: scanRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

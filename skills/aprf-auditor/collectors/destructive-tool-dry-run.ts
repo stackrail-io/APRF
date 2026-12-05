@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -136,6 +138,7 @@ export function buildDestructiveToolDryRunReport(opts: {
   dryRun: { found: boolean; refs: string[] };
   destructiveTool: { found: boolean; refs: string[] };
   imported: DestructiveToolDryRunReport["importedResults"];
+  walkTruncated?: boolean;
 }): DestructiveToolDryRunReport {
   const notes: string[] = [];
   const gateSignalsPresent = opts.dryRun.found || opts.destructiveTool.found;
@@ -202,7 +205,10 @@ export function buildDestructiveToolDryRunReport(opts: {
       "Imported evidence shows incomplete inventory, dry-run coverage, or missing promotion evidence — TOL-R1 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolR1Satisfied = null;
     notes.push(
       "Imported destructiveToolsPresent=false — TOL-R1 NOT_APPLICABLE.",
@@ -292,6 +298,7 @@ export const destructiveToolDryRunCollector: Collector = {
         refs: destructiveRefs,
       },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

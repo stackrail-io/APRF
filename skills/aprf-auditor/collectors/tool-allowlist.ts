@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -142,6 +144,7 @@ export function buildToolAllowlistReport(opts: {
   toolAllowlist: { found: boolean; refs: string[] };
   mcpAllowlist: { found: boolean; refs: string[] };
   imported: ToolAllowlistReport["importedResults"];
+  walkTruncated?: boolean;
 }): ToolAllowlistReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -212,7 +215,10 @@ export function buildToolAllowlistReport(opts: {
       "Imported evidence shows incomplete inventory, allowlist coverage, unknown-tool deny, or runtime invent-reject — TOL-M2 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolM2Satisfied = null;
     notes.push(
       "Imported productionAgentsOrToolWorkloadsPresent=false — TOL-M2 NOT_APPLICABLE.",
@@ -301,6 +307,7 @@ export const toolAllowlistCollector: Collector = {
       toolAllowlist: { found: allowlistRefs.length > 0, refs: allowlistRefs },
       mcpAllowlist: { found: mcpRefs.length > 0, refs: mcpRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

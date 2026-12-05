@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -196,6 +198,7 @@ export function buildKeyRotationScopeReport(opts: {
   leastPrivilegeScope: { found: boolean; refs: string[] };
   clientKeyRisk: { found: boolean; refs: string[] };
   imported: KeyRotationScopeReport["importedResults"];
+  walkTruncated?: boolean;
 }): KeyRotationScopeReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -300,7 +303,10 @@ export function buildKeyRotationScopeReport(opts: {
     opts.imported.productionProviderOrCloudKeysPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sec2M3Satisfied = null;
     notes.push(
       "Imported productionProviderOrCloudKeysPresent=false — SEC2-M3 NOT_APPLICABLE.",
@@ -430,6 +436,7 @@ export const keyRotationScopeCollector: Collector = {
       leastPrivilegeScope: { found: scopeRefs.length > 0, refs: scopeRefs },
       clientKeyRisk: { found: clientRefs.length > 0, refs: clientRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

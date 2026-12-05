@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -241,6 +243,7 @@ export function buildMemoryIsolationReport(opts: {
   signals: MemoryIsolationReport["signals"];
   memorySignals: boolean;
   imported: MemoryIsolationReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryIsolationReport {
   const notes: string[] = [];
   const memorySignalsPresent =
@@ -314,7 +317,10 @@ export function buildMemoryIsolationReport(opts: {
         opts.imported.ageDays > INVENTORY_MAX_AGE_DAYS));
 
   if (!memorySignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -415,6 +421,7 @@ export const memoryIsolationCollector: Collector = {
       },
       memorySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

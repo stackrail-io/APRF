@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -222,6 +224,7 @@ export function buildPlatformDxMetricsReport(opts: {
   metrics: PlatformDxMetricsReport["metrics"];
   aiPlatformSignals: boolean;
   imported: PlatformDxMetricsReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformDxMetricsReport {
   const notes: string[] = [];
   const bothFromRepo =
@@ -306,7 +309,10 @@ export function buildPlatformDxMetricsReport(opts: {
     !opts.metrics.bypassRate.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -452,6 +458,7 @@ export const platformDxMetricsCollector: Collector = {
       },
       aiPlatformSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

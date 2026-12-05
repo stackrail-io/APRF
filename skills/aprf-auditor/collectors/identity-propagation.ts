@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -252,6 +254,7 @@ export function buildIdentityPropagationReport(opts: {
   traces: { found: boolean; refs: string[] };
   sample: { found: boolean; refs: string[] };
   imported: IdentityPropagationReport["importedResults"];
+  walkTruncated?: boolean;
 }): IdentityPropagationReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -338,7 +341,10 @@ export function buildIdentityPropagationReport(opts: {
   }
 
   if (opts.imported.found && scopeAbsent) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authnM4Satisfied = null;
     notes.push(
       "Imported toolsAgentsWorkflowsOrDelegatedActionsPresent=false — AUTHN-M4 NOT_APPLICABLE (no agentic/tool/workflow surface).",
@@ -454,6 +460,7 @@ export const identityPropagationCollector: Collector = {
       traces: { found: traceRefs.length > 0, refs: traceRefs },
       sample: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

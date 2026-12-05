@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -135,6 +137,7 @@ export function buildHighImpactToolGatesReport(opts: {
   impactTier: { found: boolean; refs: string[] };
   gateConfig: { found: boolean; refs: string[] };
   imported: HighImpactToolGatesReport["importedResults"];
+  walkTruncated?: boolean;
 }): HighImpactToolGatesReport {
   const notes: string[] = [];
   const gateSignalsPresent = opts.impactTier.found || opts.gateConfig.found;
@@ -197,7 +200,10 @@ export function buildHighImpactToolGatesReport(opts: {
       "Imported evidence shows incomplete inventory coverage, gate coverage, or ungated execution possible — TOL-M3 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolM3Satisfied = null;
     notes.push(
       "Imported highImpactToolsPresent=false — TOL-M3 NOT_APPLICABLE.",
@@ -284,6 +290,7 @@ export const highImpactToolGatesCollector: Collector = {
       impactTier: { found: tierRefs.length > 0, refs: tierRefs },
       gateConfig: { found: gateRefs.length > 0, refs: gateRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

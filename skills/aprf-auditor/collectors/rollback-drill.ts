@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildRollbackDrillReport(opts: {
   timestamps: { found: boolean; refs: string[] };
   aiChangeSignals: boolean;
   imported: RollbackDrillReport["importedResults"];
+  walkTruncated?: boolean;
 }): RollbackDrillReport {
   const notes: string[] = [];
   const drillSignalsPresent =
@@ -258,7 +261,10 @@ export function buildRollbackDrillReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiChangeSignals && !drillSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     chgM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -370,6 +376,7 @@ export const rollbackDrillCollector: Collector = {
       timestamps: { found: timestampRefs.length > 0, refs: timestampRefs },
       aiChangeSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

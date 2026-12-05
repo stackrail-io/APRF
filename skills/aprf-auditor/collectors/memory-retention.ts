@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -178,6 +180,7 @@ export function buildMemoryRetentionReport(opts: {
   signals: MemoryRetentionReport["signals"];
   memorySignals: boolean;
   imported: MemoryRetentionReport["importedResults"];
+  walkTruncated?: boolean;
 }): MemoryRetentionReport {
   const notes: string[] = [];
   const retentionSignalsPresent =
@@ -239,7 +242,10 @@ export function buildMemoryRetentionReport(opts: {
         opts.imported.ageDays > INVENTORY_MAX_AGE_DAYS));
 
   if (!opts.memorySignals && !retentionSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     memM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -350,6 +356,7 @@ export const memoryRetentionCollector: Collector = {
       },
       memorySignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

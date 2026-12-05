@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -192,6 +194,7 @@ export function buildContextBudgetReport(opts: {
   overflowTests: { found: boolean; refs: string[] };
   contextSignals: boolean;
   imported: ContextBudgetReport["importedResults"];
+  walkTruncated?: boolean;
 }): ContextBudgetReport {
   const notes: string[] = [];
   const budgetSignalsPresent = opts.budget.found;
@@ -248,7 +251,10 @@ export function buildContextBudgetReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.contextSignals && !budgetSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     ctxM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -361,6 +367,7 @@ export const contextBudgetCollector: Collector = {
       overflowTests: { found: overflowRefs.length > 0, refs: overflowRefs },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

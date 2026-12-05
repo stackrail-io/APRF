@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -330,6 +332,7 @@ export function buildCrossTenantReport(
     importedSources: string[];
     importedMeasuredAt: string | null;
     multiTenantAiDataOrMemoryPathsPresent: boolean | null;
+    walkTruncated?: boolean;
   },
 ): CrossTenantReport {
   const notes: string[] = [];
@@ -421,7 +424,10 @@ export function buildCrossTenantReport(
   let authzM2Satisfied: boolean | null = null;
 
   if (cases.length === 0 && presentAttest === false) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authzM2Satisfied = null;
     notes.push(
       "Imported multiTenantAiDataOrMemoryPathsPresent=false — AUTHZ-M2 NOT_APPLICABLE.",
@@ -522,8 +528,9 @@ export function buildCrossTenantReport(
 export const crossTenantTestsCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
-    const isolation = scanIsolationCode(ctx.targetPath, walkCap(ctx.maxFiles));
-    const testFiles = collectTestFiles(ctx.targetPath, walkCap(ctx.maxFiles));
+    const maxFiles = walkCap(ctx.maxFiles);
+    const isolation = scanIsolationCode(ctx.targetPath, maxFiles);
+    const testFiles = collectTestFiles(ctx.targetPath, maxFiles);
     const repoCases: CrossTenantCase[] = [];
     for (const f of testFiles) {
       const text = readText(f, 400_000);
@@ -537,6 +544,7 @@ export const crossTenantTestsCollector: Collector = {
       repoCases,
       importedCases: imported.cases,
       importedSources: imported.sources,
+      walkTruncated: walkTruncatedSinceCap(),
       importedMeasuredAt: imported.measuredAt,
       multiTenantAiDataOrMemoryPathsPresent:
         imported.multiTenantAiDataOrMemoryPathsPresent,

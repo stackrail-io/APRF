@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -196,6 +198,7 @@ export function buildPromptTemplateHygieneReport(opts: {
   piiScan: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptTemplateHygieneReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptTemplateHygieneReport {
   const notes: string[] = [];
   const hygieneSignalsPresent =
@@ -262,7 +265,10 @@ export function buildPromptTemplateHygieneReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.promptSignals && !hygieneSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -377,6 +383,7 @@ export const promptTemplateHygieneCollector: Collector = {
       piiScan: { found: piiScanRefs.length > 0, refs: piiScanRefs },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

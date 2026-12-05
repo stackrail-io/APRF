@@ -21,6 +21,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -247,6 +249,7 @@ export function buildAiTrustDocumentationReport(opts: {
   signals: AiTrustDocumentationReport["signals"];
   trustContextSignals: boolean;
   imported: AiTrustDocumentationReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiTrustDocumentationReport {
   const notes: string[] = [];
   const trustSignalsPresent =
@@ -320,7 +323,10 @@ export function buildAiTrustDocumentationReport(opts: {
     !trustSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     cmpR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -436,6 +442,7 @@ export const aiTrustDocumentationCollector: Collector = {
       },
       trustContextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

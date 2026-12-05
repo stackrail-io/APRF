@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -197,6 +199,7 @@ export function buildPromptChangeReviewEvalReport(opts: {
   blockGate: { found: boolean; refs: string[] };
   promptSignals: boolean;
   imported: PromptChangeReviewEvalReport["importedResults"];
+  walkTruncated?: boolean;
 }): PromptChangeReviewEvalReport {
   const notes: string[] = [];
   const releaseSignalsPresent =
@@ -253,7 +256,10 @@ export function buildPromptChangeReviewEvalReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.promptSignals && !releaseSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     prmM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -360,6 +366,7 @@ export const promptChangeReviewEvalCollector: Collector = {
       blockGate: { found: blockGateRefs.length > 0, refs: blockGateRefs },
       promptSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

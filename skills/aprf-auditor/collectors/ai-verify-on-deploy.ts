@@ -13,6 +13,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -125,6 +127,7 @@ export function buildAiVerifyOnDeployReport(opts: {
   unsignedReject: { found: boolean; refs: string[] };
   promoteGate: { found: boolean; refs: string[] };
   imported: AiVerifyOnDeployReport["importedResults"];
+  walkTruncated?: boolean;
 }): AiVerifyOnDeployReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -185,7 +188,10 @@ export function buildAiVerifyOnDeployReport(opts: {
       "Imported evidence shows last deploy not verified or unsigned reject missing — SCI-R1 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     sciR1Satisfied = null;
     notes.push(
       "Imported productionModelOrContainerArtifactsDeployed=false — SCI-R1 NOT_APPLICABLE.",
@@ -278,6 +284,7 @@ export const aiVerifyOnDeployCollector: Collector = {
       unsignedReject: { found: rejectRefs.length > 0, refs: rejectRefs },
       promoteGate: { found: promoteRefs.length > 0, refs: promoteRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

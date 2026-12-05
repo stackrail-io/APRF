@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -254,6 +256,7 @@ export function buildPlatformScaffoldingTemplatesReport(opts: {
   defaults: PlatformScaffoldingTemplatesReport["defaults"];
   aiSignals: boolean;
   imported: PlatformScaffoldingTemplatesReport["importedResults"];
+  walkTruncated?: boolean;
 }): PlatformScaffoldingTemplatesReport {
   const notes: string[] = [];
   const allThreeFromRepo =
@@ -350,7 +353,10 @@ export function buildPlatformScaffoldingTemplatesReport(opts: {
     !opts.templates.mcp.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dxR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -509,6 +515,7 @@ export const platformScaffoldingTemplatesCollector: Collector = {
       },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

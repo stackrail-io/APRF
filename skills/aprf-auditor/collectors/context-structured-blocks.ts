@@ -22,6 +22,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -187,6 +189,7 @@ export function buildContextStructuredBlocksReport(opts: {
   overwriteTests: { found: boolean; refs: string[] };
   contextSignals: boolean;
   imported: ContextStructuredBlocksReport["importedResults"];
+  walkTruncated?: boolean;
 }): ContextStructuredBlocksReport {
   const notes: string[] = [];
   const structureSignalsPresent =
@@ -248,7 +251,10 @@ export function buildContextStructuredBlocksReport(opts: {
     !structureSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     ctxR3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -363,6 +369,7 @@ export const contextStructuredBlocksCollector: Collector = {
       overwriteTests: { found: overwriteRefs.length > 0, refs: overwriteRefs },
       contextSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

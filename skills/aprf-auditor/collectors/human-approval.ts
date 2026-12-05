@@ -15,7 +15,11 @@ import {
   writeReportAndNodes,
   type StatusHint,
 } from "./lib/human-approval-common.ts";
-import { walkCap } from "./lib/fs.ts";
+import {
+  walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
+} from "./lib/fs.ts";
 
 function loadJsonImports(
   ctx: CollectorContext,
@@ -116,7 +120,10 @@ export const humanApprovalGatesCollector: Collector = {
     let satisfied: boolean | null = null;
     const notes: string[] = [];
     if (!signals && !inventoryPresent && !gatesPresent && !imported) {
-      statusHint = "not_applicable";
+      statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
       notes.push("No high-impact / approval signals — HUM-M1 may be N/A.");
     } else if (imported && (ungatedDenyRate !== null && ungatedDenyRate < 100)) {
       statusHint = "fail";
@@ -251,7 +258,10 @@ export const humanApprovalAuditCollector: Collector = {
     let satisfied: boolean | null = null;
     const notes: string[] = [];
     if (!signals && !schemaPresent && !imported) {
-      statusHint = "not_applicable";
+      statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
     } else if (imported && completePct !== null && completePct < 100) {
       statusHint = "fail";
       satisfied = false;
@@ -368,7 +378,10 @@ export const humanApprovalBypassCollector: Collector = {
     let statusHint: StatusHint;
     let satisfied: boolean | null = null;
     const notes: string[] = [];
-    if (!signals && !testsPresent && !imported) statusHint = "not_applicable";
+    if (!signals && !testsPresent && !imported) statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
     else if (imported && ungatedSuccesses !== null && ungatedSuccesses > 0) {
       statusHint = "fail";
       satisfied = false;
@@ -481,7 +494,10 @@ export const humanDualControlCollector: Collector = {
     let satisfied: boolean | null = null;
     const notes: string[] = [];
     // Level 5 check — still emit N/A only when no dual-control / approval signals
-    if (!signals && !dualPresent && !imported) statusHint = "not_applicable";
+    if (!signals && !dualPresent && !imported) statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
     else if (
       imported &&
       ((dualPct !== null && dualPct < 100) ||
@@ -603,7 +619,10 @@ export const humanApprovalUiCollector: Collector = {
     let statusHint: StatusHint;
     let satisfied: boolean | null = null;
     const notes: string[] = [];
-    if (!signals && !uiPresent && !imported) statusHint = "not_applicable";
+    if (!signals && !uiPresent && !imported) statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
     else if (imported && fieldsCompletePct !== null && fieldsCompletePct < 100) {
       statusHint = "fail";
       satisfied = false;
@@ -705,7 +724,10 @@ export const humanApprovalSlaCollector: Collector = {
     let statusHint: StatusHint;
     let satisfied: boolean | null = null;
     const notes: string[] = [];
-    if (!signals && !slaPresent && !imported) statusHint = "not_applicable";
+    if (!signals && !slaPresent && !imported) statusHint = absentSurfaceStatus(
+      walkTruncatedSinceCap(),
+      notes,
+    );
     else if (
       imported &&
       withinSla === false &&

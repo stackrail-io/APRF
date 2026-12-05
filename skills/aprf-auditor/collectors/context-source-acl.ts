@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -187,6 +189,7 @@ export function buildContextSourceAclReport(opts: {
   exclusionTests: { found: boolean; refs: string[] };
   retrievalSignals: boolean;
   imported: ContextSourceAclReport["importedResults"];
+  walkTruncated?: boolean;
 }): ContextSourceAclReport {
   const notes: string[] = [];
   const labelOrAclSignalsPresent = opts.labels.found || opts.acl.found;
@@ -253,7 +256,10 @@ export function buildContextSourceAclReport(opts: {
     !labelOrAclSignalsPresent &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     ctxM2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -369,6 +375,7 @@ export const contextSourceAclCollector: Collector = {
       exclusionTests: { found: exclusionRefs.length > 0, refs: exclusionRefs },
       retrievalSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

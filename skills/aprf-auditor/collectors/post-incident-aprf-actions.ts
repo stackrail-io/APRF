@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS_DOCS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -168,6 +170,7 @@ export function buildPostIncidentAprfActionsReport(opts: {
   postmortem: { found: boolean; refs: string[] };
   aprfAction: { found: boolean; refs: string[] };
   imported: PostIncidentAprfActionsReport["importedResults"];
+  walkTruncated?: boolean;
 }): PostIncidentAprfActionsReport {
   const notes: string[] = [];
   const reviewSignalsPresent =
@@ -227,13 +230,19 @@ export function buildPostIncidentAprfActionsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (noSev) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR2Satisfied = null;
     notes.push(
       "sevEligibleIncidentCount=0 — INC-R2 NOT_APPLICABLE (no SEV-eligible AI incidents in window).",
     );
   } else if (!reviewSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     incR2Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -325,6 +334,7 @@ export const postIncidentAprfActionsCollector: Collector = {
       postmortem: { found: postmortem.length > 0, refs: postmortem },
       aprfAction: { found: aprfAction.length > 0, refs: aprfAction },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

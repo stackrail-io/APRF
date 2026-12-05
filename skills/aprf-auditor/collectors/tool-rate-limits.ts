@@ -14,6 +14,8 @@ import type {
   EvidenceNode,
 } from "./types.ts";
 import { ensureDir, listImportFiles, readText, redact, walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -135,6 +137,7 @@ export function buildToolRateLimitsReport(opts: {
   rateLimit: { found: boolean; refs: string[] };
   blastRadius: { found: boolean; refs: string[] };
   imported: ToolRateLimitsReport["importedResults"];
+  walkTruncated?: boolean;
 }): ToolRateLimitsReport {
   const notes: string[] = [];
   const gateSignalsPresent = opts.rateLimit.found || opts.blastRadius.found;
@@ -201,7 +204,10 @@ export function buildToolRateLimitsReport(opts: {
       "Imported evidence shows incomplete inventory, rate/blast budgets, or missing ≤30d enforcement proof — TOL-R2 fail.",
     );
   } else if (naCandidate) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     tolR2Satisfied = null;
     notes.push(
       "Imported highImpactToolsPresent=false — TOL-R2 NOT_APPLICABLE.",
@@ -288,6 +294,7 @@ export const toolRateLimitsCollector: Collector = {
       rateLimit: { found: rateRefs.length > 0, refs: rateRefs },
       blastRadius: { found: blastRefs.length > 0, refs: blastRefs },
       imported: loadImported(ctx),
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

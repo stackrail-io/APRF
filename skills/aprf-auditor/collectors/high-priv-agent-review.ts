@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -186,6 +188,7 @@ export function buildHighPrivAgentReviewReport(opts: {
   accessReview: { found: boolean; refs: string[] };
   revokeEvidence: { found: boolean; refs: string[] };
   imported: HighPrivAgentReviewReport["importedResults"];
+  walkTruncated?: boolean;
 }): HighPrivAgentReviewReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -260,7 +263,10 @@ export function buildHighPrivAgentReviewReport(opts: {
     opts.imported.highPrivilegeAgentIdentitiesPresent === false &&
     !surfaceProvedForNaOverride
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     authzR2Satisfied = null;
     notes.push(
       "Imported highPrivilegeAgentIdentitiesPresent=false — AUTHZ-R2 NOT_APPLICABLE.",
@@ -373,6 +379,7 @@ export const highPrivAgentReviewCollector: Collector = {
       accessReview: { found: reviewRefs.length > 0, refs: reviewRefs },
       revokeEvidence: { found: revokeRefs.length > 0, refs: revokeRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

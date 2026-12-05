@@ -22,6 +22,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -180,6 +182,7 @@ export function buildModelPayloadRedactionReport(opts: {
   signals: ModelPayloadRedactionReport["signals"];
   modelTrafficSignals: boolean;
   imported: ModelPayloadRedactionReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelPayloadRedactionReport {
   const notes: string[] = [];
   const redactionSignalsPresent =
@@ -250,7 +253,10 @@ export function buildModelPayloadRedactionReport(opts: {
     !opts.signals.pipeline.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     priR1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -369,6 +375,7 @@ export const modelPayloadRedactionCollector: Collector = {
       },
       modelTrafficSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

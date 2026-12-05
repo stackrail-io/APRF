@@ -25,6 +25,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -184,6 +186,7 @@ export function buildMultimodalInputScanReport(opts: {
   preIngest: { found: boolean; refs: string[] };
   coverage: { found: boolean; refs: string[] };
   imported: MultimodalInputScanReport["importedResults"];
+  walkTruncated?: boolean;
 }): MultimodalInputScanReport {
   const notes: string[] = [];
   const gateSignalsPresent =
@@ -246,7 +249,10 @@ export function buildMultimodalInputScanReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (opts.imported.found && acceptedFalse) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     secR2Satisfied = null;
     notes.push(
       "Imported multimodalInputsAccepted=false — SEC-R2 NOT_APPLICABLE.",
@@ -367,6 +373,7 @@ export const multimodalInputScanCollector: Collector = {
       preIngest: { found: preIngestRefs.length > 0, refs: preIngestRefs },
       coverage: { found: coverageRefs.length > 0, refs: coverageRefs },
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

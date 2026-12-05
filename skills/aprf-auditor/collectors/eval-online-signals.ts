@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -195,6 +197,7 @@ export function buildEvalOnlineSignalsReport(opts: {
   cadence: { found: boolean; refs: string[] };
   aiSignals: boolean;
   imported: EvalOnlineSignalsReport["importedResults"];
+  walkTruncated?: boolean;
 }): EvalOnlineSignalsReport {
   const notes: string[] = [];
   const onlineSignalsPresent =
@@ -259,7 +262,10 @@ export function buildEvalOnlineSignalsReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.aiSignals && !onlineSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     evlM3Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -383,6 +389,7 @@ export const evalOnlineSignalsCollector: Collector = {
       cadence: { found: cadenceRefs.length > 0, refs: cadenceRefs },
       aiSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

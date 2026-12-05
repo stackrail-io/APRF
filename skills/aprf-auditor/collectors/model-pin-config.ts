@@ -23,6 +23,8 @@ import {
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -203,6 +205,7 @@ export function buildModelPinConfigReport(opts: {
   lintCi: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelPinConfigReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelPinConfigReport {
   const notes: string[] = [];
   const pinSignalsPresent =
@@ -262,7 +265,10 @@ export function buildModelPinConfigReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.modelSignals && !pinSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -365,6 +371,7 @@ export const modelPinConfigCollector: Collector = {
       lintCi: { found: lintCiRefs.length > 0, refs: lintCiRefs },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

@@ -23,6 +23,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -255,6 +257,7 @@ export function buildRagCorpusGovernanceReport(opts: {
   signals: RagCorpusGovernanceReport["signals"];
   ragSignals: boolean;
   imported: RagCorpusGovernanceReport["importedResults"];
+  walkTruncated?: boolean;
 }): RagCorpusGovernanceReport {
   const notes: string[] = [];
   const configSignalsPresent =
@@ -342,7 +345,10 @@ export function buildRagCorpusGovernanceReport(opts: {
     !opts.signals.corpusConfig.found &&
     !opts.imported.found
   ) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     dgM1Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -485,6 +491,7 @@ export const ragCorpusGovernanceCollector: Collector = {
       },
       ragSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

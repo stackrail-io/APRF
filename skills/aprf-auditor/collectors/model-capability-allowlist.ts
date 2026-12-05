@@ -24,6 +24,8 @@ import {
   walkFiles,
   SCAN_EXTENSIONS,
   walkCap,
+  walkTruncatedSinceCap,
+  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -189,6 +191,7 @@ export function buildModelCapabilityAllowlistReport(opts: {
   deny: { found: boolean; refs: string[] };
   modelSignals: boolean;
   imported: ModelCapabilityAllowlistReport["importedResults"];
+  walkTruncated?: boolean;
 }): ModelCapabilityAllowlistReport {
   const notes: string[] = [];
   const allowlistSignalsPresent =
@@ -243,7 +246,10 @@ export function buildModelCapabilityAllowlistReport(opts: {
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
   if (!opts.modelSignals && !allowlistSignalsPresent && !opts.imported.found) {
-    statusHint = "not_applicable";
+    statusHint = absentSurfaceStatus(
+      Boolean(opts.walkTruncated),
+      notes,
+    );
     modR2Satisfied = null;
   } else if (measuredFail) {
     statusHint = "fail";
@@ -342,6 +348,7 @@ export const modelCapabilityAllowlistCollector: Collector = {
       deny: { found: denyRefs.length > 0, refs: denyRefs },
       modelSignals,
       imported,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));
