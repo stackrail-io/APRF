@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "dependencies.md"),
+      join(t2, "policies", "dependencies.md"),
       "dependency_inventory required_dependencies for agent_tool\n",
     );
     const out2 = join(root, "o2");
@@ -157,9 +157,9 @@ async function main() {
 
     // Dependency inventory alone (no runtime / present) + perfect metrics → PARTIAL.
     const tDepsOnly = join(root, "t-deps-only");
-    mkdirSync(join(tDepsOnly, "docs"), { recursive: true });
+    mkdirSync(join(tDepsOnly, "policies"), { recursive: true });
     writeFileSync(
-      join(tDepsOnly, "docs", "dependencies.md"),
+      join(tDepsOnly, "policies", "dependencies.md"),
       "dependency_inventory required_dependencies\n",
     );
     const outDepsOnly = join(root, "o-deps-only");
@@ -185,14 +185,14 @@ async function main() {
 
     // Negative design attests do not FAIL when matching in-repo signals exist.
     const tDesignOverride = join(root, "t-design-override");
-    mkdirSync(join(tDesignOverride, "docs"), { recursive: true });
+    mkdirSync(join(tDesignOverride, "policies"), { recursive: true });
     mkdirSync(join(tDesignOverride, "infra"), { recursive: true });
     writeFileSync(
-      join(tDesignOverride, "docs", "agent-runtime.md"),
+      join(tDesignOverride, "policies", "agent-runtime.md"),
       "agent_runtime tool_runtime workload\n",
     );
     writeFileSync(
-      join(tDesignOverride, "docs", "dependencies.md"),
+      join(tDesignOverride, "policies", "dependencies.md"),
       "dependency_inventory required_dependencies\n",
     );
     writeFileSync(
@@ -235,9 +235,9 @@ async function main() {
 
     // Dependency docs alone must not block present=false N/A.
     const tDepsNa = join(root, "t-deps-na");
-    mkdirSync(join(tDepsNa, "docs"), { recursive: true });
+    mkdirSync(join(tDepsNa, "policies"), { recursive: true });
     writeFileSync(
-      join(tDepsNa, "docs", "dependencies.md"),
+      join(tDepsNa, "policies", "dependencies.md"),
       "dependency_inventory required_dependencies\n",
     );
     const outDepsNa = join(root, "o-deps-na");

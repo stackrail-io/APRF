@@ -9,6 +9,7 @@ import {
   clearWalkSkipAbsoluteDirs,
   configureWalkSkipForCollect,
   DEFAULT_MAX_FILES,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   lastWalkMeta,
   rel,
@@ -209,6 +210,31 @@ function main() {
   } finally {
     setSharedFileIndex(null);
     rmSync(floodRoot, { recursive: true, force: true });
+  }
+
+  if (!isSkippedControlEvidenceRelPath("docs/evals.md")) {
+    throw new Error("docs/ must be skipped as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("examples/promptfooconfig.yaml")) {
+    throw new Error("examples/ must be skipped as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath(".github/ISSUE_TEMPLATE/bug.yml")) {
+    throw new Error("issue templates must be skipped as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath(".github/workflows/eval.yml")) {
+    throw new Error("workflows must still count as control evidence");
+  }
+  if (isSkippedScanRelPath("examples/secret.env")) {
+    throw new Error("walk must still visit examples/ for secrets");
+  }
+  if (isSkippedControlEvidenceRelPath("src/docs.py")) {
+    throw new Error("src/docs.py is not a docs/ directory");
+  }
+  if (!isSkippedControlEvidenceRelPath("README.md")) {
+    throw new Error("root README must not count as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath("templates/agent-scaffold/README.md")) {
+    throw new Error("nested template README must still count");
   }
 
   console.log("walk-skip-assessment smoke OK");

@@ -40,9 +40,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-authn-m3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "mfa-policy.md"),
+      join(t1, "policies", "mfa-policy.md"),
       "idp_policy requires mfa multi_factor for ai_control_plane_admin roles\n",
     );
     const r1 = await run(t1, join(root, "o1"));

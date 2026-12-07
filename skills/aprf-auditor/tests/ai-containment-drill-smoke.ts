@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inc-m2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "containment.md"),
+      join(t1, "policies", "containment.md"),
       "Containment: pause agent, disable tools, roll back prompt within time budget\n",
     );
     const r1 = await run(t1, join(root, "o1"));

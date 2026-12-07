@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "agent-feature-flags.md"),
+      join(t2, "policies", "agent-feature-flags.md"),
       "agent behavior flags behind launchdarkly\nflag change audit trail\nkill disable path tested\n",
     );
     const out2 = join(root, "o2");

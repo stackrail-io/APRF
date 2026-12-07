@@ -55,9 +55,9 @@ resource "aws_cloudwatch_log_group" "ai_cp" {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "control_plane_audit.md"),
+      join(t2, "policies", "control_plane_audit.md"),
       "control-plane kill-switch changes go to audit trail with retention\n",
     );
     const out2 = join(root, "o2");
@@ -80,9 +80,9 @@ resource "aws_cloudwatch_log_group" "ai_cp" {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "audit.md"),
+      join(t3, "policies", "audit.md"),
       "AI control-plane audit log retention smoke\n",
     );
     const out3 = join(root, "o3");

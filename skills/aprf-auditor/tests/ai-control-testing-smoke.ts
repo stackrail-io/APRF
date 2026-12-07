@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmp-r1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "control_testing_schedule.md"),
+      join(t1, "policies", "control_testing_schedule.md"),
       `# Control testing schedule
 Recurring control test calendar for AI compliance controls.
 Exceptions register requires owner, expiry, compensating control.
@@ -54,9 +54,9 @@ Exceptions register requires owner, expiry, compensating control.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "control_assurance.md"),
+      join(t2, "policies", "control_assurance.md"),
       "control testing schedule and exceptions register for AI systems\n",
     );
     const out2 = join(root, "o2");
@@ -78,9 +78,9 @@ Exceptions register requires owner, expiry, compensating control.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "exceptions_register.md"),
+      join(t3, "policies", "exceptions_register.md"),
       "open exception waiver register with compensating control fields\n",
     );
     const out3 = join(root, "o3");

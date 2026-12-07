@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-exp-m2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "decision-path-runbook.md"),
+      join(t1, "policies", "decision-path-runbook.md"),
       "Operator decision_path reconstruction for model retrieval outcome\n",
     );
     const r1 = await run(t1, join(root, "o1"));

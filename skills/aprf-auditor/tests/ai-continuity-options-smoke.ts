@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-rel-m4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "continuity-options.md"),
+      join(t1, "policies", "continuity-options.md"),
       "Critical AI-dependent process continuity option: alternate provider failover\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "failover.md"),
+      join(t2, "policies", "failover.md"),
       "Manual procedure for critical AI process; owner: platform-sre\n",
     );
     const out2 = join(root, "o2");
@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "alternate-provider.md"),
+      join(t3, "policies", "alternate-provider.md"),
       "Alternate provider continuity option for openai workload\n",
     );
     const out3 = join(root, "o3");

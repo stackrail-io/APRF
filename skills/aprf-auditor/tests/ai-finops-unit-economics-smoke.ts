@@ -46,9 +46,9 @@ async function main() {
     throw new Error(`expected not_applicable, got ${r0.summary.statusHint}`);
   }
 
-  mkdirSync(join(targetDir, "docs", "finops"), { recursive: true });
+  mkdirSync(join(targetDir, "policies", "finops"), { recursive: true });
   writeFileSync(
-    join(targetDir, "docs", "finops", "ai_unit_economics.md"),
+    join(targetDir, "policies", "finops", "ai_unit_economics.md"),
     `
 # FinOps AI unit economics
 Track cost_per_successful_task per LLM product.

@@ -2,7 +2,7 @@
  * Shared path/text ref collection for hybrid auditors.
  */
 import {
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   readText,
   rel,
   SCAN_EXTENSIONS_INFRA,
@@ -22,7 +22,7 @@ export function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;

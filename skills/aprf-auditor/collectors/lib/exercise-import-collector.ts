@@ -11,7 +11,7 @@ import type {
 } from "../types.ts";
 import {
   ensureDir,
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   lastWalkMeta,
   listImportFiles,
   readText,
@@ -263,7 +263,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 80_000) || "";
     if (spec.repoPathPattern.test(r) || spec.repoContentPattern.test(text)) {
       refs.push(r);

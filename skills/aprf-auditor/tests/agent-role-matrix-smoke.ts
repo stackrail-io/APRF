@@ -48,9 +48,9 @@ async function main() {
   try {
     // Signals only → partial
     const target = join(root, "target");
-    mkdirSync(join(target, "docs"), { recursive: true });
+    mkdirSync(join(target, "policies"), { recursive: true });
     writeFileSync(
-      join(target, "docs", "agent-roles.md"),
+      join(target, "policies", "agent-roles.md"),
       "# Agent role matrix\nLeast-privilege non-admin defaults for agent_identity service accounts.\n",
       "utf8",
     );
@@ -158,9 +158,9 @@ async function main() {
     // Weak non-inventory signals (service_account / access-review alone) + N/A
     // + sibling coverage must not launder AUTHZ-M3 PASS.
     const weak = join(root, "weak");
-    mkdirSync(join(weak, "docs"), { recursive: true });
+    mkdirSync(join(weak, "policies"), { recursive: true });
     writeFileSync(
-      join(weak, "docs", "iam.md"),
+      join(weak, "policies", "iam.md"),
       "CI runners use a service_account. Quarterly access review notes.\n",
       "utf8",
     );

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-exp-m3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "explanation-policy.md"),
+      join(t1, "policies", "explanation-policy.md"),
       "User-facing rationale explanation must redact secrets\n",
     );
     const r1 = await run(t1, join(root, "o1"));

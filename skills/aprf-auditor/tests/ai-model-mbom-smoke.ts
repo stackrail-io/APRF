@@ -72,9 +72,9 @@ async function main() {
     }
 
     const tMbom = join(root, "t-mbom");
-    mkdirSync(join(tMbom, "docs"), { recursive: true });
+    mkdirSync(join(tMbom, "policies"), { recursive: true });
     writeFileSync(
-      join(tMbom, "docs", "model-mbom.md"),
+      join(tMbom, "policies", "model-mbom.md"),
       "Production models publish an ML-BOM linked from the model registry.\n",
     );
     const r1 = await run(tMbom, join(root, "o1"));

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-exp-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "explainability-matrix.md"),
+      join(t1, "policies", "explainability-matrix.md"),
       "explainability_requirements_matrix for regulated_ai features\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "regulated-features.md"),
+      join(t3, "policies", "regulated-features.md"),
       "high_risk_ai regulated_feature explainability_matrix incomplete\n",
     );
     const out3 = join(root, "o3");
