@@ -373,7 +373,7 @@ function skipHeuristicHit(
   if (commentLine && !HIGH_CONFIDENCE_IDS.has(id)) {
     return true;
   }
-  if (insideExampleDocstring(text, index)) {
+  if (/\.py$/i.test(path) && insideExampleDocstring(text, index)) {
     return true;
   }
   if (

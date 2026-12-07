@@ -474,6 +474,19 @@ jobs:
       );
     }
 
+    const tJsMarker = join(root, "t-js-docstring-marker");
+    mkdirSync(join(tJsMarker, "src"), { recursive: true });
+    writeFileSync(
+      join(tJsMarker, "src", "config.js"),
+      `const marker = '"""Example';\n${"padding ".repeat(80)}\nconst KEY = "${fakeAwsKey}";\n`,
+    );
+    const rJsMarker = await run(tJsMarker, join(root, "o-js-docstring-marker"));
+    if (rJsMarker.summary.statusHint !== "fail") {
+      throw new Error(
+        `JS """Example string must not hide a later key: ${JSON.stringify(rJsMarker.summary)} ${JSON.stringify(rJsMarker.embeddedFindings)}`,
+      );
+    }
+
     const tExampleProp = join(root, "t-example-prop");
     mkdirSync(join(tExampleProp, "src"), { recursive: true });
     writeFileSync(
