@@ -236,6 +236,18 @@ function main() {
   if (isSkippedControlEvidenceRelPath("templates/agent-scaffold/README.md")) {
     throw new Error("nested template README must still count");
   }
+  if (!isSkippedControlEvidenceRelPath(".github/actions/agent/action.yml")) {
+    throw new Error(".github/actions must not count as control evidence");
+  }
+  if (isSkippedScanRelPath(".github/actions/agent/action.yml")) {
+    throw new Error("scope scans must still visit .github/actions");
+  }
+  if (isSkippedScanRelPath("README.md")) {
+    throw new Error("scope scans must still visit root README");
+  }
+  if (isSkippedScanRelPath("docs/dpia.md")) {
+    throw new Error("scope scans must still visit docs/");
+  }
 
   console.log("walk-skip-assessment smoke OK");
 }

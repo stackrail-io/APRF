@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -186,7 +187,7 @@ function collectSpawnCapability(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (isSkippedScanRelPath(r)) continue;
     // Docs/marketing alone must not force recursion/delegation bounds.
     if (DOC_ONLY_EXT_RE.test(r)) continue;
     const text = readText(f, 80_000) || "";
@@ -240,7 +241,7 @@ function detectScopeSignals(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (isSkippedScanRelPath(r)) continue;
     if (AGENT_PATH_RE.test(r)) {
       agentRefs.push(r);
     }

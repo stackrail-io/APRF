@@ -18,6 +18,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -105,6 +106,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -113,7 +115,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -388,6 +390,13 @@ export const aiAdminMfaCollector: Collector = {
       (path, text) => MFA_RE.test(path) || MFA_RE.test(text),
       10,
     );
+    const adminScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (path, text) => ADMIN_ROLE_RE.test(path) || ADMIN_ROLE_RE.test(text),
+      10,
+      isSkippedScanRelPath,
+    );
     const adminRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -411,7 +420,7 @@ export const aiAdminMfaCollector: Collector = {
     const report = buildAiAdminMfaReport({
       assessedAt: ctx.assessedAt.toISOString(),
       mfa: { found: mfaRefs.length > 0, refs: mfaRefs },
-      adminRoles: { found: adminRefs.length > 0, refs: adminRefs },
+      adminRoles: { found: adminScopeRefs.length > 0, refs: adminRefs },
       breakGlass: { found: breakGlassRefs.length > 0, refs: breakGlassRefs },
       monitoring: { found: monitoringRefs.length > 0, refs: monitoringRefs },
       imported,

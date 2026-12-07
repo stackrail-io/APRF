@@ -12,6 +12,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   lastWalkMeta,
   listImportFiles,
   readText,
@@ -255,6 +256,7 @@ function collectRefs(
   targetPath: string,
   maxFiles: number,
   spec: ExerciseImportSpec,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -263,7 +265,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (spec.repoPathPattern.test(r) || spec.repoContentPattern.test(text)) {
       refs.push(r);
@@ -278,10 +280,16 @@ export function exerciseImportCollector(spec: ExerciseImportSpec): Collector {
     id: spec.pluginId,
     async collect(ctx: CollectorContext): Promise<CollectorResult> {
       const refs = collectRefs(ctx.targetPath, ctx.maxFiles, spec);
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        ctx.maxFiles,
+        spec,
+        isSkippedScanRelPath,
+      );
       const walkTruncated = lastWalkMeta().truncated;
       const imported = loadImported(ctx, spec);
       const notes: string[] = [];
-      const repoFound = refs.length > 0;
+      const repoFound = scopeRefs.length > 0 || refs.length > 0;
       if (repoFound) notes.push(`Repo surface: ${refs.slice(0, 4).join(", ")}`);
       if (imported.found) {
         notes.push(`Imported: ${imported.sources.join(", ")}`);
