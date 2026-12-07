@@ -7,15 +7,16 @@
  */
 import { writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
-import type {
-  Collector,
-  CollectorContext,
-  CollectorResult,
-  EvidenceNode,
+import {
+  missingCoreSurfaceStatusForWalk,
+  type Collector,
+  type CollectorContext,
+  type CollectorResult,
+  type EvidenceNode,
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   listImportFiles,
   readText,
   redact,
@@ -23,7 +24,6 @@ import {
   walkFiles,
   walkCap,
   walkTruncatedSinceCap,
-  absentSurfaceStatus,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -135,7 +135,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -200,6 +200,7 @@ export function buildAiDistributedTraceLinkageReport(opts: {
   outcomeLinkage: { found: boolean; refs: string[] };
   imported: AiDistributedTraceLinkageReport["importedResults"];
   walkTruncated?: boolean;
+  systemType?: string;
 }): AiDistributedTraceLinkageReport {
   const notes: string[] = [];
   const linkageSignalsPresent =
@@ -207,10 +208,20 @@ export function buildAiDistributedTraceLinkageReport(opts: {
     opts.modelSpans.found ||
     opts.toolSpans.found ||
     opts.outcomeLinkage.found;
+  const emptySurface = !linkageSignalsPresent && !opts.imported.found;
+  const emptyHint = emptySurface
+    ? missingCoreSurfaceStatusForWalk(
+        Boolean(opts.walkTruncated),
+        notes,
+        opts.systemType,
+      )
+    : null;
+  const emptyLabel =
+    emptyHint === "not_applicable" ? "NOT_APPLICABLE" : "NOT_DEMONSTRATED";
 
-  if (!linkageSignalsPresent && !opts.imported.found) {
+  if (emptySurface) {
     notes.push(
-      "No AI distributed-trace linkage signals — OBS-M1 may be NOT_APPLICABLE if no production AI request path is in scope.",
+      `No AI distributed-trace linkage signals — OBS-M1 is ${emptyLabel} until instrumentation or a measured import is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
     );
   }
   if (opts.traceConfig.found) {
@@ -262,11 +273,8 @@ export function buildAiDistributedTraceLinkageReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
-  if (!linkageSignalsPresent && !opts.imported.found) {
-    statusHint = absentSurfaceStatus(
-      Boolean(opts.walkTruncated),
-      notes,
-    );
+  if (emptySurface) {
+    statusHint = emptyHint!;
     obsM1Satisfied = null;
   } else if (explicitFail) {
     statusHint = "fail";
@@ -375,6 +383,7 @@ export const aiDistributedTraceLinkageCollector: Collector = {
       },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
+      systemType: ctx.systemType,
     });
 
     ensureDir(importDir(ctx));

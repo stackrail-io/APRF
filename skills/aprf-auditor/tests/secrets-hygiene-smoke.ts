@@ -356,7 +356,7 @@ jobs:
     const fakeSk = `sk-${"a".repeat(24)}`;
     writeFileSync(
       join(tFp, "src", "docs.py"),
-      `"""Example usage\n${fakeSk}\n"""\n# ${fakeSk}\napi_key = "xxxxxxxxxxxxxxxxxxxxxxxxxx"\n`,
+      `"""Example usage\n${fakeSk}\n"""\napi_key = "xxxxxxxxxxxxxxxxxxxxxxxxxx"\n`,
     );
     writeFileSync(
       join(tFp, "src", "algolia.ts"),
@@ -368,7 +368,11 @@ jobs:
     );
     writeFileSync(
       join(tFp, "litellm", "key_management_endpoints.py"),
-      `def create_key():\n    """Example\n    ${fakeSk}\n    """\n    return True\n`,
+      `def create_key():\n    """Example\n    ${"padding ".repeat(80)}\n    ${fakeSk}\n    """\n    return True\n`,
+    );
+    writeFileSync(
+      join(tFp, "src", "pem_end_only.py"),
+      `print("""-----BEGIN PRIVATE KEY-----\\n-----END PRIVATE KEY-----""")\n`,
     );
     mkdirSync(join(tFp, "testdata"), { recursive: true });
     writeFileSync(
@@ -388,6 +392,98 @@ jobs:
     if ((rFp.summary.embeddedInPromptsOrFixtures ?? 0) < 1) {
       throw new Error(
         `testdata/fixture heuristic hits must stay visible: ${JSON.stringify(rFp.summary)}`,
+      );
+    }
+
+    const tCommentLeak = join(root, "t-comment-leak");
+    mkdirSync(join(tCommentLeak, "src"), { recursive: true });
+    writeFileSync(
+      join(tCommentLeak, "src", "old.py"),
+      `# KEY = "${fakeAwsKey}"\nprint("ok")\n`,
+    );
+    const rCommentLeak = await run(tCommentLeak, join(root, "o-comment-leak"));
+    if (rCommentLeak.summary.statusHint !== "fail") {
+      throw new Error(
+        `commented-out AWS key must FAIL: ${JSON.stringify(rCommentLeak.summary)} ${JSON.stringify(rCommentLeak.embeddedFindings)}`,
+      );
+    }
+
+    const tTrailExample = join(root, "t-trail-example");
+    mkdirSync(join(tTrailExample, "src"), { recursive: true });
+    writeFileSync(
+      join(tTrailExample, "src", "config.py"),
+      `KEY = "${fakeAwsKey}"  # see docs example later\n`,
+    );
+    const rTrailExample = await run(tTrailExample, join(root, "o-trail-example"));
+    if (rTrailExample.summary.statusHint !== "fail") {
+      throw new Error(
+        `trailing "example" must not hide a real key: ${JSON.stringify(rTrailExample.summary)}`,
+      );
+    }
+
+    const tPemBody = join(root, "t-pem-body");
+    mkdirSync(join(tPemBody, "src"), { recursive: true });
+    const pemBody = "A".repeat(80);
+    writeFileSync(
+      join(tPemBody, "src", "key.py"),
+      `-----BEGIN PRIVATE KEY-----\n${pemBody}\n-----END PRIVATE KEY-----\n`,
+    );
+    const rPemBody = await run(tPemBody, join(root, "o-pem-body"));
+    if (rPemBody.summary.statusHint !== "fail") {
+      throw new Error(
+        `PEM with a real-looking body must FAIL: ${JSON.stringify(rPemBody.summary)}`,
+      );
+    }
+
+    const tPemEscaped = join(root, "t-pem-escaped");
+    mkdirSync(join(tPemEscaped, "src"), { recursive: true });
+    writeFileSync(
+      join(tPemEscaped, "src", "key.json"),
+      `{"pem":"-----BEGIN PRIVATE KEY-----\\n${pemBody}\\n-----END PRIVATE KEY-----"}`,
+    );
+    const rPemEscaped = await run(tPemEscaped, join(root, "o-pem-escaped"));
+    if (rPemEscaped.summary.statusHint !== "fail") {
+      throw new Error(
+        `JSON-escaped PEM body must FAIL: ${JSON.stringify(rPemEscaped.summary)}`,
+      );
+    }
+
+    const tPemEnc = join(root, "t-pem-enc");
+    mkdirSync(join(tPemEnc, "src"), { recursive: true });
+    writeFileSync(
+      join(tPemEnc, "src", "key.py"),
+      `-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: DES-EDE3-CBC,0123456789ABCDEF\n\n${pemBody}\n-----END RSA PRIVATE KEY-----\n`,
+    );
+    const rPemEnc = await run(tPemEnc, join(root, "o-pem-enc"));
+    if (rPemEnc.summary.statusHint !== "fail") {
+      throw new Error(
+        `encrypted PEM with Proc-Type metadata must FAIL: ${JSON.stringify(rPemEnc.summary)}`,
+      );
+    }
+
+    const tClosedDoc = join(root, "t-closed-doc");
+    mkdirSync(join(tClosedDoc, "src"), { recursive: true });
+    writeFileSync(
+      join(tClosedDoc, "src", "mod.py"),
+      `"""Closed module docstring."""\n# Example configuration\n${"padding ".repeat(80)}\nKEY = "${fakeAwsKey}"\n`,
+    );
+    const rClosedDoc = await run(tClosedDoc, join(root, "o-closed-doc"));
+    if (rClosedDoc.summary.statusHint !== "fail") {
+      throw new Error(
+        `key after a closed docstring must FAIL: ${JSON.stringify(rClosedDoc.summary)} ${JSON.stringify(rClosedDoc.embeddedFindings)}`,
+      );
+    }
+
+    const tJsMarker = join(root, "t-js-docstring-marker");
+    mkdirSync(join(tJsMarker, "src"), { recursive: true });
+    writeFileSync(
+      join(tJsMarker, "src", "config.js"),
+      `const marker = '"""Example';\n${"padding ".repeat(80)}\nconst KEY = "${fakeAwsKey}";\n`,
+    );
+    const rJsMarker = await run(tJsMarker, join(root, "o-js-docstring-marker"));
+    if (rJsMarker.summary.statusHint !== "fail") {
+      throw new Error(
+        `JS """Example string must not hide a later key: ${JSON.stringify(rJsMarker.summary)} ${JSON.stringify(rJsMarker.embeddedFindings)}`,
       );
     }
 

@@ -120,6 +120,60 @@ async function main() {
         `ciTriggers alone must not yield PARTIAL: ${JSON.stringify(rCi.summary)}`,
       );
     }
+    if (rCi.summary.statusHint !== "not_demonstrated") {
+      throw new Error(
+        `in-scope AI app with no eval suite must be NOT_DEMONSTRATED, not N/A: ${JSON.stringify(rCi.summary)}`,
+      );
+    }
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    mkdirSync(join(tDocs, "examples"), { recursive: true });
+    mkdirSync(join(tDocs, ".github", "ISSUE_TEMPLATE"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "evals.md"),
+      "promptfoo eval suite for checkout\n",
+    );
+    writeFileSync(
+      join(tDocs, "examples", "promptfooconfig.yaml"),
+      "description: offline eval suite for checkout\n",
+    );
+    writeFileSync(
+      join(tDocs, ".github", "ISSUE_TEMPLATE", "eval.yml"),
+      "name: eval suite request\n",
+    );
+    writeFileSync(join(tDocs, "README.md"), "Run npx promptfoo eval\n");
+    const rDocs = await run(tDocs, join(root, "o-docs"));
+    if (rDocs.signals.suites.found || rDocs.summary.evalSignalsPresent) {
+      throw new Error(
+        `docs/examples/issue templates must not count as eval evidence: ${JSON.stringify(rDocs)}`,
+      );
+    }
+    if (rDocs.summary.statusHint !== "not_demonstrated") {
+      throw new Error(
+        `docs-only tree must be NOT_DEMONSTRATED: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+
+    await evalSuiteCiCollector.collect({
+      targetPath: tDocs,
+      outputDir: join(root, "o-fw"),
+      assessedAt: new Date(),
+      live: false,
+      maxFiles: 2000,
+      systemType: "ai-framework",
+    } as CollectorContext);
+    const rFw = JSON.parse(
+      readFileSync(
+        join(root, "o-fw", "imports", "eval-suite-ci", "eval-suite-ci-report.json"),
+        "utf8",
+      ),
+    ) as EvalSuiteCiReport;
+    if (rFw.summary.statusHint !== "not_applicable") {
+      throw new Error(
+        `ai-framework with no eval suite may be N/A: ${JSON.stringify(rFw.summary)}`,
+      );
+    }
 
     const tEvalWf = join(root, "t-eval-wf");
     mkdirSync(join(tEvalWf, ".github", "workflows"), { recursive: true });

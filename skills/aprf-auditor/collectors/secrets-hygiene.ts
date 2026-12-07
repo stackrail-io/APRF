@@ -257,9 +257,43 @@ function lineAt(text: string, index: number): string {
 }
 
 function fullPemBody(text: string, index: number): boolean {
-  return /-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/.test(
-    text.slice(index, index + 4000),
-  );
+  const window = text
+    .slice(index, index + 8000)
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n");
+  const end = window.search(/-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/);
+  if (end < 0) return false;
+  const headerNl = window.indexOf("\n");
+  if (headerNl < 0 || headerNl >= end) return false;
+  let inner = window.slice(headerNl + 1, end);
+  if (/\.{3}|your[_-]|changeme|placeholder|example/i.test(inner)) return false;
+  inner = inner.replace(/(^|\n)[ \t]*(Proc-Type|DEK-Info)[ \t]*:[^\n]*/gi, "$1");
+  const b64 = inner.replace(/\s+/g, "");
+  return b64.length >= 64 && /^[A-Za-z0-9+/]+=*$/.test(b64);
+}
+
+function insideExampleDocstring(text: string, index: number): boolean {
+  const lead = text.slice(0, index);
+  for (const q of ['"""', "'''"] as const) {
+    let from = 0;
+    let openAt = -1;
+    while (from < lead.length) {
+      const i = lead.indexOf(q, from);
+      if (i < 0) break;
+      openAt = openAt < 0 ? i : -1;
+      from = i + q.length;
+    }
+    if (openAt < 0) continue;
+    const body = lead.slice(openAt + q.length);
+    const head = lead.slice(
+      openAt,
+      openAt + Math.min(240, body.length + q.length + 40),
+    );
+    if (/\bExample\b/.test(head) || /\bExample\b/.test(body.slice(0, 800))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** True when `lead` is still inside an unclosed `new RegExp(` argument. */
@@ -329,22 +363,18 @@ function skipHeuristicHit(
   const trail = text.slice(index + matched.length, index + matched.length + 160);
   const line = lineAt(text, index);
   const trimmed = line.trimStart();
-  if (
+  const commentLine =
     trimmed.startsWith("#") ||
     trimmed.startsWith("//") ||
     trimmed.startsWith("*") ||
-    trimmed.startsWith("/*")
-  ) {
+    trimmed.startsWith("/*");
+  // Commented-out high-confidence credentials are still leaks. Generic
+  // api_key assigns in comments/docs stay noise.
+  if (commentLine && !HIGH_CONFIDENCE_IDS.has(id)) {
     return true;
   }
-  const docLead = text.slice(Math.max(0, index - 400), index);
-  for (const q of ['"""', "'''"] as const) {
-    const open = docLead.lastIndexOf(q);
-    if (open < 0) continue;
-    const body = docLead.slice(open + q.length);
-    if (!body.includes(q) && /\bExample\b/.test(docLead.slice(open))) {
-      return true;
-    }
+  if (/\.py$/i.test(path) && insideExampleDocstring(text, index)) {
+    return true;
   }
   if (
     /\/[gimuy]{0,5}\s*[,;)]/.test(trail) &&
@@ -440,7 +470,7 @@ function heuristicEmbeddedScan(
         // placeholder body means this is documentation, not a real key.
         if (
           skipHeuristicHit(r, text, m.index, matched, id) ||
-          /\.\.\.|your[_-]|changeme|example|placeholder|<[^>]*>/i.test(
+          /\.\.\.|your[_-]|changeme|placeholder|<[^>]*>/i.test(
             text.slice(m.index + matched.length, m.index + matched.length + 40),
           )
         ) {

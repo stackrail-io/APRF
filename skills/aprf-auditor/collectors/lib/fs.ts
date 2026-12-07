@@ -181,6 +181,27 @@ export function isSkippedScanRelPath(relPath: string): boolean {
   return SKIP_SCAN_DIR_RE.test(relPath);
 }
 
+const CONTROL_EVIDENCE_DIR_RE =
+  /(^|[/\\])(docs|documentation|examples|example)([/\\]|$)/i;
+const CONTROL_EVIDENCE_ROOT_FILE_RE =
+  /^(README|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.[a-z0-9]+)?$/i;
+const GITHUB_WORKFLOWS_RE = /(^|[/\\])\.github[/\\]workflows([/\\]|$)/i;
+const GITHUB_DIR_RE = /(^|[/\\])\.github([/\\]|$)/i;
+
+/**
+ * Paths that must not count as *control* evidence (docs, examples, issue
+ * templates). Still walked for secrets — do not add these to SKIP_DIRS.
+ */
+export function isSkippedControlEvidenceRelPath(relPath: string): boolean {
+  if (isSkippedScanRelPath(relPath)) return true;
+  const n = relPath.replace(/\\/g, "/");
+  if (CONTROL_EVIDENCE_DIR_RE.test(n) || CONTROL_EVIDENCE_ROOT_FILE_RE.test(n)) {
+    return true;
+  }
+  if (GITHUB_DIR_RE.test(n) && !GITHUB_WORKFLOWS_RE.test(n)) return true;
+  return false;
+}
+
 /** Absolute dirs pruned for the current collect run (e.g. --out under --target). */
 let walkSkipAbsoluteDirs: string[] = [];
 
