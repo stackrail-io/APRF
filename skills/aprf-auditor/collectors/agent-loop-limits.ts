@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -161,7 +162,7 @@ function collectLimitRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 80_000) || "";
     const agentish = AGENT_PATH_RE.test(r) || AGENTISH_TEXT_RE.test(text);
     const textHit =
@@ -210,7 +211,7 @@ function detectEnforcementTests(targetPath: string, maxFiles: number) {
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     if (!TEST_PATH_RE.test(r) && !/\.test\.|\.spec\./i.test(basename(f))) {
       continue;
     }

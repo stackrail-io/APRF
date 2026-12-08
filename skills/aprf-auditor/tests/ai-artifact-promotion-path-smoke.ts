@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-dep-m1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "prompt-promotion.md"),
+      join(t1, "policies", "prompt-promotion.md"),
       "Promote prompts and model pins from staging to prod via release pipeline\n",
     );
     const r1 = await run(t1, join(root, "o1"));

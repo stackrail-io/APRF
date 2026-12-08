@@ -40,9 +40,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-rel-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "multi-provider-fallback.md"),
+      join(t1, "policies", "multi-provider-fallback.md"),
       "Secondary provider fallback path for llm\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -54,9 +54,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "cross-region-failover.md"),
+      join(t2, "policies", "cross-region-failover.md"),
       "multi-region fallback + primary vs fallback quality bar eval\n",
     );
     const out2 = join(root, "o2");

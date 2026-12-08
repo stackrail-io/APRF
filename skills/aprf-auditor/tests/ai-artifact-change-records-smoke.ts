@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-dep-m2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "prompt-changelog.md"),
+      join(t1, "policies", "prompt-changelog.md"),
       "AI artifact change log with who what when and review link\n",
     );
     const r1 = await run(t1, join(root, "o1"));

@@ -54,8 +54,8 @@ async function main() {
     }
 
     const tNa = join(root, "tna");
-    mkdirSync(join(tNa, "docs"), { recursive: true });
-    writeFileSync(join(tNa, "docs", "readme.md"), "internal docs assistant\n");
+    mkdirSync(join(tNa, "policies"), { recursive: true });
+    writeFileSync(join(tNa, "policies", "readme.md"), "internal docs assistant\n");
     const outNa = join(root, "ona");
     mkdirSync(join(outNa, "imports", "ai-fairness-eval"), { recursive: true });
     writeFileSync(
@@ -93,9 +93,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "bias-eval.md"),
+      join(t3, "policies", "bias-eval.md"),
       "bias_eval underwriting fairness incomplete\n",
     );
     const out3 = join(root, "o3");

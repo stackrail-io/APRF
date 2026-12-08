@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-org-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "ai_system_inventory.md"),
+      join(t1, "policies", "ai_system_inventory.md"),
       `# Production AI system inventory
 | system | security owner | safety owner | data owner |
 Domain owner fields for critical APRF domains.
@@ -57,9 +57,9 @@ Domain owner fields for critical APRF domains.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "ownership_register.md"),
+      join(t2, "policies", "ownership_register.md"),
       "system inventory with domain owner and security owner columns\n",
     );
     const out2 = join(root, "o2");
@@ -85,9 +85,9 @@ Domain owner fields for critical APRF domains.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "ai_inventory.md"),
+      join(t3, "policies", "ai_inventory.md"),
       "production AI inventory domain owners\n",
     );
     const out3 = join(root, "o3");

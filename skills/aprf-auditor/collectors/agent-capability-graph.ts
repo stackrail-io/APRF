@@ -12,7 +12,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   listImportFiles,
   readText,
   redact,
@@ -65,7 +65,7 @@ function scanRefs(targetPath: string, maxFiles: number, re: RegExp): string[] {
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPath(r)) continue;
     const text = readText(f, 40_000) || "";
     if (re.test(r) || re.test(text)) refs.push(r);
     if (refs.length >= 12) break;

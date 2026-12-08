@@ -185,9 +185,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "jailbreak-eval.md"),
+      join(t3, "policies", "jailbreak-eval.md"),
       "jailbreak_eval injection_case optional job\n",
     );
     const out3 = join(root, "o3");

@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -100,6 +101,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -108,7 +110,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -123,6 +125,7 @@ function detectAiArtifactSignals(targetPath: string, maxFiles: number): boolean 
       maxFiles,
       (path, text) => AI_ARTIFACT_RE.test(path) || AI_ARTIFACT_RE.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -235,7 +238,8 @@ export function buildAiArtifactPromotionPathReport(opts: {
     opts.imported.ageDays === null ||
     opts.imported.ageDays <= IMPORT_MAX_AGE_DAYS;
   const pathOk =
-    opts.imported.promotionPathDocumented === true || opts.promotion.found;
+    opts.imported.promotionPathDocumented === true ||
+    opts.promotion.refs.length > 0;
   const coverageOk =
     opts.imported.releasesThroughPromotionPathPct === 100 ||
     opts.imported.productionReleasesMissingPromotionPath === 0;
@@ -381,22 +385,43 @@ export const aiArtifactPromotionPathCollector: Collector = {
       8,
     );
     const allPromotion = [...new Set([...promotionRefs, ...pathPromotionRefs])];
+    const promotionScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (path, text) => PROMOTION_RE.test(path) || PROMOTION_RE.test(text),
+      12,
+      isSkippedScanRelPath,
+    );
 
+    const hotEditMatch = (path: string, text: string) =>
+      HOT_EDIT_RE.test(path) ||
+      HOT_EDIT_RE.test(text) ||
+      (CHANGE_RECORD_RE.test(text) && /prod(uction)?/i.test(text));
     const hotEditRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        HOT_EDIT_RE.test(path) ||
-        HOT_EDIT_RE.test(text) ||
-        (CHANGE_RECORD_RE.test(text) && /prod(uction)?/i.test(text)),
+      hotEditMatch,
       12,
+    );
+    const hotEditScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      hotEditMatch,
+      12,
+      isSkippedScanRelPath,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiArtifactPromotionPathReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      promotion: { found: allPromotion.length > 0, refs: allPromotion },
-      hotEditPolicy: { found: hotEditRefs.length > 0, refs: hotEditRefs },
+      promotion: {
+        found: allPromotion.length > 0 || promotionScopeRefs.length > 0,
+        refs: allPromotion,
+      },
+      hotEditPolicy: {
+        found: hotEditRefs.length > 0 || hotEditScopeRefs.length > 0,
+        refs: hotEditRefs,
+      },
       aiArtifactSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

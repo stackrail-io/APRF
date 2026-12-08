@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -95,6 +96,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -103,7 +105,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -373,6 +375,13 @@ export const agentRoleMatrixCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+    const agentScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (p, t) => AGENT_IDENTITY_RE.test(p) || AGENT_IDENTITY_RE.test(t),
+      16,
+      isSkippedScanRelPath,
+    );
     const agentRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -392,7 +401,7 @@ export const agentRoleMatrixCollector: Collector = {
 
     const report = buildAgentRoleMatrixReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      agentIdentities: { found: agentRefs.length > 0, refs: agentRefs },
+      agentIdentities: { found: agentScopeRefs.length > 0, refs: agentRefs },
       roleMatrix: { found: matrixRefs.length > 0, refs: matrixRefs },
       accessReview: { found: reviewRefs.length > 0, refs: reviewRefs },
       imported,

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-exp-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "change-summary-template.md"),
+      join(t1, "policies", "change-summary-template.md"),
       "change_summary template for model_promotion\n",
     );
     const r1 = await run(t1, join(root, "o1"));

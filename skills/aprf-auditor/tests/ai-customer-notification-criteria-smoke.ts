@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inc-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "customer-notification-criteria.md"),
+      join(t1, "policies", "customer-notification-criteria.md"),
       "AI customer notification criteria: safety incident → notify; quality fail → no-notify\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -88,9 +88,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "disclosure-criteria.md"),
+      join(t3, "policies", "disclosure-criteria.md"),
       "Notify/no-notify criteria for AI safety incident and widespread quality fail\n",
     );
     const out3 = join(root, "o3");
@@ -117,9 +117,9 @@ async function main() {
     }
 
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
+    mkdirSync(join(t4, "policies"), { recursive: true });
     writeFileSync(
-      join(t4, "docs", "customer-notification-criteria.md"),
+      join(t4, "policies", "customer-notification-criteria.md"),
       "AI customer notification criteria map with notify/no-notify for safety incident\n",
     );
     const out4 = join(root, "o4");

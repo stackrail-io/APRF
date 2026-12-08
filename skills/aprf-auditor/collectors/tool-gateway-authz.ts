@@ -13,7 +13,7 @@ import type {
   CollectorResult,
   EvidenceNode,
 } from "./types.ts";
-import { ensureDir, listImportFiles, readText, redact, walkCap,
+import { ensureDir, isSkippedScanRelPath, listImportFiles, readText, redact, walkCap,
   walkTruncatedSinceCap,
   absentSurfaceStatus,
 } from "./lib/fs.ts";
@@ -172,8 +172,10 @@ export function buildToolGatewayAuthzReport(opts: {
     new Date(opts.assessedAt),
     IMPORT_MAX_AGE_DAYS,
   );
+  const evidencePresent =
+    opts.gatewayAuthz.refs.length > 0 || opts.denySuite.refs.length > 0;
   const surfacePresent =
-    surfaceProvedForNaOverride ||
+    evidencePresent ||
     opts.imported.productionToolsOrAgentsPresent === true;
   const coverageOk =
     opts.imported.productionToolInvocationPathsCoveredByAuthzPct === 100;
@@ -273,17 +275,31 @@ export const toolGatewayAuthzCollector: Collector = {
       (p, t) => GATEWAY_AUTHZ_RE.test(p) || GATEWAY_AUTHZ_RE.test(t),
       10,
     );
+    const gatewayScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (p, t) => GATEWAY_AUTHZ_RE.test(p) || GATEWAY_AUTHZ_RE.test(t),
+      10,
+      isSkippedScanRelPath,
+    );
     const denyRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => DENY_SUITE_RE.test(p) || DENY_SUITE_RE.test(t),
       10,
     );
+    const denyScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (p, t) => DENY_SUITE_RE.test(p) || DENY_SUITE_RE.test(t),
+      10,
+      isSkippedScanRelPath,
+    );
 
     const report = buildToolGatewayAuthzReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      gatewayAuthz: { found: gatewayRefs.length > 0, refs: gatewayRefs },
-      denySuite: { found: denyRefs.length > 0, refs: denyRefs },
+      gatewayAuthz: { found: gatewayScopeRefs.length > 0, refs: gatewayRefs },
+      denySuite: { found: denyScopeRefs.length > 0, refs: denyRefs },
       imported: loadImported(ctx),
       walkTruncated: walkTruncatedSinceCap(),
     });

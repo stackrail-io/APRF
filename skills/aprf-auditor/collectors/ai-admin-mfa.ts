@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -105,6 +106,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -113,7 +115,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -264,7 +266,12 @@ export function buildAiAdminMfaReport(opts: {
     opts.imported.aiControlPlaneAdminAccessPresent === false &&
     !gateSignalsPresent;
   const scopePresent = opts.imported.aiControlPlaneAdminAccessPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  const evidencePresent =
+    opts.mfa.refs.length > 0 ||
+    opts.adminRoles.refs.length > 0 ||
+    opts.breakGlass.refs.length > 0 ||
+    opts.monitoring.refs.length > 0;
+  const surfaceOk = evidencePresent || scopePresent;
 
   let statusHint: AiAdminMfaReport["summary"]["statusHint"];
   let authnM3Satisfied: boolean | null = null;
@@ -382,27 +389,34 @@ export const aiAdminMfaCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const mfaRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit: number,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+    const mfa = scoped(
       (path, text) => MFA_RE.test(path) || MFA_RE.test(text),
       10,
     );
-    const adminRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const adminRoles = scoped(
       (path, text) => ADMIN_ROLE_RE.test(path) || ADMIN_ROLE_RE.test(text),
       10,
     );
-    const breakGlassRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const breakGlass = scoped(
       (path, text) => BREAK_GLASS_RE.test(path) || BREAK_GLASS_RE.test(text),
       10,
     );
-    const monitoringRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const monitoring = scoped(
       (path, text) => MONITORING_RE.test(path) || MONITORING_RE.test(text),
       8,
     );
@@ -410,10 +424,10 @@ export const aiAdminMfaCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiAdminMfaReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      mfa: { found: mfaRefs.length > 0, refs: mfaRefs },
-      adminRoles: { found: adminRefs.length > 0, refs: adminRefs },
-      breakGlass: { found: breakGlassRefs.length > 0, refs: breakGlassRefs },
-      monitoring: { found: monitoringRefs.length > 0, refs: monitoringRefs },
+      mfa,
+      adminRoles,
+      breakGlass,
+      monitoring,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

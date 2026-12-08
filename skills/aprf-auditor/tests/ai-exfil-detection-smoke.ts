@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-sec-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "dlp.md"),
+      join(t1, "policies", "dlp.md"),
       "dlp data_loss_prevention for sensitive_ai_context\n",
     );
     const r1 = await run(t1, join(root, "o1"));

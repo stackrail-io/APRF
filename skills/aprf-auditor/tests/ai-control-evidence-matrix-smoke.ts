@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmpmat-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "control_evidence_matrix.md"),
+      join(t1, "policies", "control_evidence_matrix.md"),
       `# Control to evidence matrix
 obligation GDPR -> evidence_id: CMP-M1-art
 `,
@@ -78,9 +78,9 @@ obligation GDPR -> evidence_id: CMP-M1-art
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "matrix.md"),
+      join(t3, "policies", "matrix.md"),
       "evidence matrix control to evidence mapping\n",
     );
     const out3 = join(root, "o3");

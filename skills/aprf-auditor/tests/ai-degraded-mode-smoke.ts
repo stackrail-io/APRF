@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-rel-m2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "degraded-mode.md"),
+      join(t1, "policies", "degraded-mode.md"),
       "Critical journey degraded mode when AI unavailable uses rule-based fallback\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "fallback.md"),
+      join(t2, "policies", "fallback.md"),
       "Graceful degradation for openai journeys with feature flag\n",
     );
     const out2 = join(root, "o2");

@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -94,6 +95,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -102,7 +104,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -120,6 +122,7 @@ function detectDeletionSignals(targetPath: string, maxFiles: number): boolean {
         MEMORY_RE.test(text) ||
         /\b(delete[\s_-]*user|export[\s_-]*data|gdpr)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -354,6 +357,14 @@ export const aiDeletionExportCollector: Collector = {
       (path, text) =>
         (PATH_RE.test(path) || PATH_RE.test(text)) && inCtx(path, text),
     );
+    const memoryScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      (path, text) =>
+        (MEMORY_RE.test(path) || MEMORY_RE.test(text)) && inCtx(path, text),
+      12,
+      isSkippedScanRelPath,
+    );
     const memoryRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -381,7 +392,7 @@ export const aiDeletionExportCollector: Collector = {
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
         procedure: { found: procedureRefs.length > 0, refs: procedureRefs },
-        aiMemoryScope: { found: memoryRefs.length > 0, refs: memoryRefs },
+        aiMemoryScope: { found: memoryScopeRefs.length > 0, refs: memoryRefs },
         aiLogScope: { found: logRefs.length > 0, refs: logRefs },
         slaOrTest: { found: slaRefs.length > 0, refs: slaRefs },
       },
