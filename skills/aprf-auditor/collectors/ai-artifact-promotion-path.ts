@@ -238,7 +238,8 @@ export function buildAiArtifactPromotionPathReport(opts: {
     opts.imported.ageDays === null ||
     opts.imported.ageDays <= IMPORT_MAX_AGE_DAYS;
   const pathOk =
-    opts.imported.promotionPathDocumented === true || opts.promotion.found;
+    opts.imported.promotionPathDocumented === true ||
+    opts.promotion.refs.length > 0;
   const coverageOk =
     opts.imported.releasesThroughPromotionPathPct === 100 ||
     opts.imported.productionReleasesMissingPromotionPath === 0;
@@ -384,22 +385,47 @@ export const aiArtifactPromotionPathCollector: Collector = {
       8,
     );
     const allPromotion = [...new Set([...promotionRefs, ...pathPromotionRefs])];
-
-    const hotEditRefs = collectRefs(
+    const promotionScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (path, text) =>
-        HOT_EDIT_RE.test(path) ||
-        HOT_EDIT_RE.test(text) ||
-        (CHANGE_RECORD_RE.test(text) && /prod(uction)?/i.test(text)),
+        PROMOTION_RE.test(path) ||
+        PROMOTION_RE.test(text) ||
+        AI_ARTIFACT_RE.test(path) ||
+        AI_ARTIFACT_RE.test(text),
       12,
+      isSkippedScanRelPath,
+    );
+
+    const hotEditMatch = (path: string, text: string) =>
+      HOT_EDIT_RE.test(path) ||
+      HOT_EDIT_RE.test(text) ||
+      (CHANGE_RECORD_RE.test(text) && /prod(uction)?/i.test(text));
+    const hotEditRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      hotEditMatch,
+      12,
+    );
+    const hotEditScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      hotEditMatch,
+      12,
+      isSkippedScanRelPath,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiArtifactPromotionPathReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      promotion: { found: allPromotion.length > 0, refs: allPromotion },
-      hotEditPolicy: { found: hotEditRefs.length > 0, refs: hotEditRefs },
+      promotion: {
+        found: allPromotion.length > 0 || promotionScopeRefs.length > 0,
+        refs: allPromotion,
+      },
+      hotEditPolicy: {
+        found: hotEditRefs.length > 0 || hotEditScopeRefs.length > 0,
+        refs: hotEditRefs,
+      },
       aiArtifactSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
