@@ -388,11 +388,7 @@ export const aiArtifactPromotionPathCollector: Collector = {
     const promotionScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        PROMOTION_RE.test(path) ||
-        PROMOTION_RE.test(text) ||
-        AI_ARTIFACT_RE.test(path) ||
-        AI_ARTIFACT_RE.test(text),
+      (path, text) => PROMOTION_RE.test(path) || PROMOTION_RE.test(text),
       12,
       isSkippedScanRelPath,
     );

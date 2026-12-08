@@ -266,7 +266,12 @@ export function buildAiAdminMfaReport(opts: {
     opts.imported.aiControlPlaneAdminAccessPresent === false &&
     !gateSignalsPresent;
   const scopePresent = opts.imported.aiControlPlaneAdminAccessPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  const evidencePresent =
+    opts.mfa.refs.length > 0 ||
+    opts.adminRoles.refs.length > 0 ||
+    opts.breakGlass.refs.length > 0 ||
+    opts.monitoring.refs.length > 0;
+  const surfaceOk = evidencePresent || scopePresent;
 
   let statusHint: AiAdminMfaReport["summary"]["statusHint"];
   let authnM3Satisfied: boolean | null = null;

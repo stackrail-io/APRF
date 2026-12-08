@@ -172,8 +172,10 @@ export function buildToolGatewayAuthzReport(opts: {
     new Date(opts.assessedAt),
     IMPORT_MAX_AGE_DAYS,
   );
+  const evidencePresent =
+    opts.gatewayAuthz.refs.length > 0 || opts.denySuite.refs.length > 0;
   const surfacePresent =
-    surfaceProvedForNaOverride ||
+    evidencePresent ||
     opts.imported.productionToolsOrAgentsPresent === true;
   const coverageOk =
     opts.imported.productionToolInvocationPathsCoveredByAuthzPct === 100;
