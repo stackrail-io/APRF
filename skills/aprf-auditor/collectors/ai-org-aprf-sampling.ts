@@ -89,6 +89,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
@@ -96,7 +97,7 @@ function collectRefs(
     extensions: [...SCAN_EXTENSIONS_DOCS],
   })) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;

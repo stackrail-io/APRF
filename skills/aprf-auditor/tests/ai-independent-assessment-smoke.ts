@@ -109,6 +109,33 @@ Sampled check IDs, findings, and remediation owners recorded.
       throw new Error(`expected fail, got ${JSON.stringify(r3.summary)}`);
     }
 
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "independent_assessment.md"),
+      `# Independent assessment
+Internal audit of Level 5 AI systems against APRF gates.
+Sampled check IDs, findings, and remediation owners recorded.
+`,
+    );
+    const rDocs = await runCollector(tDocs, join(root, "o-docs"));
+    if (
+      rDocs.signals.assessment.found ||
+      rDocs.signals.assessment.refs.length > 0
+    ) {
+      throw new Error(
+        `docs/ must not count as assessment evidence: ${JSON.stringify(rDocs.signals)}`,
+      );
+    }
+    if (
+      rDocs.summary.statusHint === "pass" ||
+      rDocs.summary.statusHint === "partial"
+    ) {
+      throw new Error(
+        `docs-only tree must not be control evidence: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+
     console.log("ai-independent-assessment smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

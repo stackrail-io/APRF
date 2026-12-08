@@ -18,6 +18,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -95,6 +96,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -103,7 +105,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -299,12 +301,16 @@ export const aiRagProvenanceCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const ragRefs = collectRefs(
+    const ragMatch = (path: string, text: string) =>
+      RAG_RE.test(path) || RAG_RE.test(text);
+    const ragScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => RAG_RE.test(path) || RAG_RE.test(text),
+      ragMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const ragRefs = collectRefs(ctx.targetPath, maxFiles, ragMatch, 10);
     const citationRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -328,7 +334,7 @@ export const aiRagProvenanceCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiRagProvenanceReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      rag: { found: ragRefs.length > 0, refs: ragRefs },
+      rag: { found: ragScopeRefs.length > 0, refs: ragRefs },
       citation: { found: citationRefs.length > 0, refs: citationRefs },
       eval: { found: evalRefs.length > 0, refs: evalRefs },
       imported,

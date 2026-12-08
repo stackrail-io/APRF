@@ -207,6 +207,31 @@ async function main() {
       );
     }
 
+    // docs/ inventory overrides present=false N/A but cannot unlock PASS.
+    const tDocsInv = join(root, "t-docs-inv");
+    mkdirSync(join(tDocsInv, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocsInv, "docs", "runtime-inventory.md"),
+      "production_ai_runtime inventory cloud_run\n",
+    );
+    const outDocsInv = join(root, "o-docs-inv");
+    mkdirSync(join(outDocsInv, "imports", "ai-runtime-patching"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outDocsInv, "imports", "ai-runtime-patching", "coverage.json"),
+      coverage({ productionAiRuntimeEnvironmentsPresent: false }),
+    );
+    const rDocsInv = await run(tDocsInv, outDocsInv);
+    if (rDocsInv.summary.statusHint === "not_applicable") {
+      throw new Error("docs runtime inventory must override present=false N/A");
+    }
+    if (rDocsInv.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocsInv.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-runtime-patching smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -99,6 +100,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -107,7 +109,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -315,12 +317,16 @@ export const aiTraceReplayCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const replay = collectRefs(
+    const replayMatch = (path: string, text: string) =>
+      REPLAY_RE.test(path) || REPLAY_RE.test(text);
+    const replayScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => REPLAY_RE.test(path) || REPLAY_RE.test(text),
+      replayMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const replay = collectRefs(ctx.targetPath, maxFiles, replayMatch, 10);
     const restricted = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -347,7 +353,7 @@ export const aiTraceReplayCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiTraceReplayReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      replay: { found: replay.length > 0, refs: replay },
+      replay: { found: replayScope.length > 0, refs: replay },
       restricted: { found: restricted.length > 0, refs: restricted },
       rto: { found: rto.length > 0, refs: rto },
       drill: { found: drill.length > 0, refs: drill },

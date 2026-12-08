@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -103,6 +104,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -111,7 +113,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -261,7 +263,9 @@ export function buildAiPublicExposureScanReport(opts: {
   // PASS requires store/control-plane inventory — edge-auth or CSPM docs alone
   // must not unlock INF-M1 even with perfect import metrics.
   const inventoryPresent =
-    opts.dataStores.found || opts.controlPlanes.found || scopePresent;
+    opts.dataStores.refs.length > 0 ||
+    opts.controlPlanes.refs.length > 0 ||
+    scopePresent;
 
   const publicOk = opts.imported.publiclyReachableUnauthenticatedCount === 0;
   const findingsOk = opts.imported.openHighOrCriticalFindingsUnwaived === 0;
@@ -412,15 +416,25 @@ export const aiPublicExposureScanCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const dataStoreRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit: number,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+    const dataStores = scoped(
       (path, text) => DATA_STORE_RE.test(path) || DATA_STORE_RE.test(text),
       10,
     );
-    const controlPlaneRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const controlPlanes = scoped(
       (path, text) => CONTROL_PLANE_RE.test(path) || CONTROL_PLANE_RE.test(text),
       10,
     );
@@ -441,20 +455,15 @@ export const aiPublicExposureScanCollector: Collector = {
     const report = withReportEvidenceTypes(
       buildAiPublicExposureScanReport({
         assessedAt: ctx.assessedAt.toISOString(),
-        dataStores: { found: dataStoreRefs.length > 0, refs: dataStoreRefs },
-        controlPlanes: {
-          found: controlPlaneRefs.length > 0,
-          refs: controlPlaneRefs,
-        },
+        dataStores,
+        controlPlanes,
         edgeAuth: { found: edgeAuthRefs.length > 0, refs: edgeAuthRefs },
         cspmScan: { found: cspmRefs.length > 0, refs: cspmRefs },
         imported,
         walkTruncated: walkTruncatedSinceCap(),
       }),
       [
-        ...(dataStoreRefs.length ||
-        controlPlaneRefs.length ||
-        edgeAuthRefs.length
+        ...(dataStores.found || controlPlanes.found || edgeAuthRefs.length
           ? ["repo_signal"]
           : []),
         ...(edgeAuthRefs.length ||

@@ -222,6 +222,43 @@ async function main() {
       );
     }
 
+    // docs/ inventory overrides present=false N/A but cannot unlock PASS.
+    const tDocsOverride = join(root, "t-docs-override");
+    mkdirSync(join(tDocsOverride, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocsOverride, "docs", "vector-store.md"),
+      "pinecone vector_db for rag retrieval\n",
+    );
+    const outDocsOverride = join(root, "o-docs-override");
+    mkdirSync(join(outDocsOverride, "imports", "ai-public-exposure-scan"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsOverride,
+        "imports",
+        "ai-public-exposure-scan",
+        "coverage.json",
+      ),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        aiDataStoresOrControlPlanesPresent: false,
+        publiclyReachableUnauthenticatedCount: 0,
+        openHighOrCriticalFindingsUnwaived: 0,
+        authenticatedEdgeControlsConfigured: true,
+        cspmOrNetworkScanPresent: true,
+      }),
+    );
+    const rDocsOverride = await run(tDocsOverride, outDocsOverride);
+    if (rDocsOverride.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocsOverride.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocsOverride.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-public-exposure-scan smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

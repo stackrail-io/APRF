@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -94,6 +95,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -113,7 +115,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -401,6 +403,7 @@ export const aiTrustDocumentationCollector: Collector = {
         maxFiles,
         (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const inCtx = (path: string, text: string) =>
@@ -409,13 +412,17 @@ export const aiTrustDocumentationCollector: Collector = {
       TRUST_DOC_RE.test(text) ||
       MAPPING_RE.test(text);
 
-    const trustRefs = collectRefs(
+    const trustMatch = (path: string, text: string) =>
+      (TRUST_DOC_RE.test(path) || TRUST_DOC_RE.test(text)) &&
+      inCtx(path, text);
+    const trustScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (TRUST_DOC_RE.test(path) || TRUST_DOC_RE.test(text)) &&
-        inCtx(path, text),
+      trustMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const trustRefs = collectRefs(ctx.targetPath, maxFiles, trustMatch);
     const mappingRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -436,7 +443,7 @@ export const aiTrustDocumentationCollector: Collector = {
     const report = buildAiTrustDocumentationReport({
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
-        trustDoc: { found: trustRefs.length > 0, refs: trustRefs },
+        trustDoc: { found: trustScopeRefs.length > 0, refs: trustRefs },
         pillarMapping: { found: mappingRefs.length > 0, refs: mappingRefs },
         topics: { found: topicRefs.length > 0, refs: topicRefs },
       },

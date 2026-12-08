@@ -18,6 +18,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -105,6 +106,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -113,7 +115,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -338,10 +340,19 @@ export const aiStreamingSlisCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const streamingMatch = (path: string, text: string) =>
+      STREAMING_RE.test(path) || STREAMING_RE.test(text);
+    const streamingScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      streamingMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const streaming = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => STREAMING_RE.test(path) || STREAMING_RE.test(text),
+      streamingMatch,
       10,
     );
     const ttft = collectRefs(
@@ -376,7 +387,7 @@ export const aiStreamingSlisCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiStreamingSlisReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      streaming: { found: streaming.length > 0, refs: streaming },
+      streaming: { found: streamingScope.length > 0, refs: streaming },
       ttft: { found: ttft.length > 0, refs: ttft },
       interToken: { found: interToken.length > 0, refs: interToken },
       alert: { found: alert.length > 0, refs: alert },

@@ -163,6 +163,42 @@ async function main() {
       );
     }
 
+    // .github/actions terraform/bedrock overrides present=false N/A, not PASS.
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "deploy-ai"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "deploy-ai", "action.yml"),
+      "name: deploy\nruns:\n  using: composite\n  steps:\n    - run: terraform apply -auto-approve\n      shell: bash\n# production bedrock serving\n",
+    );
+    const outActions = join(root, "o-actions");
+    mkdirSync(join(outActions, "imports", "ai-iac-cis-policy"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "ai-iac-cis-policy", "coverage.json"),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        productionAiInfrastructurePresent: false,
+        iacCoversProductionAiInfrastructure: true,
+        cisAlignedPolicyChecksOnEveryApplyOrPr: true,
+        policyScanReportPresent: true,
+        openCriticalFindingsUnwaived: 0,
+      }),
+    );
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions production-AI IaC must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
+      );
+    }
+
     // Sample IaC + perfect metrics without prod-AI inventory → PARTIAL.
     const tSample = join(root, "t-sample");
     mkdirSync(join(tSample, "infra"), { recursive: true });

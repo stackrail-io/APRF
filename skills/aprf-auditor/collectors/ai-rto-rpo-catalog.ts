@@ -19,6 +19,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -105,6 +106,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -113,7 +115,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -337,11 +339,19 @@ export const aiRtoRpoCatalogCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const continuityMatch = (path: string, text: string) =>
+      CONTINUITY_DOC_RE.test(path) || CONTINUITY_DOC_RE.test(text);
+    const continuityScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      continuityMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const continuityDoc = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        CONTINUITY_DOC_RE.test(path) || CONTINUITY_DOC_RE.test(text),
+      continuityMatch,
       10,
     );
     const rto = collectRefs(
@@ -371,19 +381,27 @@ export const aiRtoRpoCatalogCollector: Collector = {
         RESTORE_FAILOVER_RE.test(path) || RESTORE_FAILOVER_RE.test(text),
       8,
     );
+    const businessCriticalMatch = (path: string, text: string) =>
+      BUSINESS_CRITICAL_AI_RE.test(path) ||
+      BUSINESS_CRITICAL_AI_RE.test(text);
+    const businessCriticalScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      businessCriticalMatch,
+      6,
+      isSkippedScanRelPath,
+    );
     const businessCriticalAi = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        BUSINESS_CRITICAL_AI_RE.test(path) ||
-        BUSINESS_CRITICAL_AI_RE.test(text),
+      businessCriticalMatch,
       6,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiRtoRpoCatalogReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      continuityDoc: { found: continuityDoc.length > 0, refs: continuityDoc },
+      continuityDoc: { found: continuityScope.length > 0, refs: continuityDoc },
       rto: { found: rto.length > 0, refs: rto },
       rpo: { found: rpo.length > 0, refs: rpo },
       restoreFailover: {
@@ -391,7 +409,7 @@ export const aiRtoRpoCatalogCollector: Collector = {
         refs: restoreFailover,
       },
       businessCriticalAi: {
-        found: businessCriticalAi.length > 0,
+        found: businessCriticalScope.length > 0,
         refs: businessCriticalAi,
       },
       imported,
