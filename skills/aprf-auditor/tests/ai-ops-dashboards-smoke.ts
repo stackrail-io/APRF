@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-perf-r4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "ai-dashboard.md"),
+      join(t1, "policies", "ai-dashboard.md"),
       "Grafana AI dashboard draft\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -86,9 +86,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "llm-dashboard.md"),
+      join(t3, "policies", "llm-dashboard.md"),
       "Datadog dashboard refresh interval notes\n",
     );
     const out3 = join(root, "o3");

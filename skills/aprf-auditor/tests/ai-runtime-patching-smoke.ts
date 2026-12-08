@@ -57,9 +57,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inf-m2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "patching-sla.md"),
+      join(t1, "policies", "patching-sla.md"),
       "patching_sla critical_fix_within org policy for ai_runtime\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -130,13 +130,13 @@ async function main() {
 
     // SLA/CVE docs alone must not block present=false N/A.
     const tSlaCve = join(root, "t-sla-cve");
-    mkdirSync(join(tSlaCve, "docs"), { recursive: true });
+    mkdirSync(join(tSlaCve, "policies"), { recursive: true });
     writeFileSync(
-      join(tSlaCve, "docs", "patching-sla.md"),
+      join(tSlaCve, "policies", "patching-sla.md"),
       "patching_sla policy\n",
     );
     writeFileSync(
-      join(tSlaCve, "docs", "trivy.md"),
+      join(tSlaCve, "policies", "trivy.md"),
       "trivy cve_scan vulnerability_report\n",
     );
     const outSlaCve = join(root, "o-sla-cve");
@@ -159,9 +159,9 @@ async function main() {
 
     // SLA-only + perfect metrics without inventory/present → PARTIAL.
     const tSlaOnly = join(root, "t-sla-only");
-    mkdirSync(join(tSlaOnly, "docs"), { recursive: true });
+    mkdirSync(join(tSlaOnly, "policies"), { recursive: true });
     writeFileSync(
-      join(tSlaOnly, "docs", "patching-sla.md"),
+      join(tSlaOnly, "policies", "patching-sla.md"),
       "patching_sla critical_fix_within\n",
     );
     const outSlaOnly = join(root, "o-sla-only");

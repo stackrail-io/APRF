@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmpobl-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "ai_obligations_register.md"),
+      join(t1, "policies", "ai_obligations_register.md"),
       `# Obligations register
 system: chat-assistant
 obligation: GDPR Art 22
@@ -81,9 +81,9 @@ owner: privacy-ops
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "obligations.md"),
+      join(t3, "policies", "obligations.md"),
       "applicable obligation register for AI system\n",
     );
     const out3 = join(root, "o3");

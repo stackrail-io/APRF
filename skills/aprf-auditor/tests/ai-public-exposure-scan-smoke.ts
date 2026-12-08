@@ -46,9 +46,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inf-m1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "vector-store.md"),
+      join(t1, "policies", "vector-store.md"),
       "pinecone vector_db for rag retrieval\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -130,9 +130,9 @@ async function main() {
 
     // Inventory in-repo ignores present=false N/A launder.
     const tOverride = join(root, "t-override");
-    mkdirSync(join(tOverride, "docs"), { recursive: true });
+    mkdirSync(join(tOverride, "policies"), { recursive: true });
     writeFileSync(
-      join(tOverride, "docs", "mlflow.md"),
+      join(tOverride, "policies", "mlflow.md"),
       "mlflow control_plane admin_console\n",
     );
     const outOverride = join(root, "o-override");
@@ -193,9 +193,9 @@ async function main() {
 
     // Private-only path (no edge auth flag) with inventory + scan metrics.
     const tPrivate = join(root, "t-private");
-    mkdirSync(join(tPrivate, "docs"), { recursive: true });
+    mkdirSync(join(tPrivate, "policies"), { recursive: true });
     writeFileSync(
-      join(tPrivate, "docs", "weaviate.md"),
+      join(tPrivate, "policies", "weaviate.md"),
       "weaviate vector_db private network\n",
     );
     const outPrivate = join(root, "o-private");

@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "content-safety-eval.md"),
+      join(t3, "policies", "content-safety-eval.md"),
       "content_safety_eval safety_threshold optional job\n",
     );
     const out3 = join(root, "o3");

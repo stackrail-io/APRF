@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-saf-r1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "safety-sampling-plan.md"),
+      join(t1, "policies", "safety-sampling-plan.md"),
       "safety_edge_case_sampling plan monthly sample_size\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "human-safety-review.md"),
+      join(t3, "policies", "human-safety-review.md"),
       "human_safety_review edge_case incomplete packet\n",
     );
     const out3 = join(root, "o3");

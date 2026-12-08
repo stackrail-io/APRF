@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-rel-m6-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "business-continuity.md"),
+      join(t1, "policies", "business-continuity.md"),
       "Business continuity plan draft for AI services\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -82,9 +82,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "disaster-recovery.md"),
+      join(t3, "policies", "disaster-recovery.md"),
       "Disaster recovery documentation with recovery time objective\n",
     );
     const out3 = join(root, "o3");

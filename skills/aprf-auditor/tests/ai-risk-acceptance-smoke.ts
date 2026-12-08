@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-org-r4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "risk_acceptance_register.md"),
+      join(t1, "policies", "risk_acceptance_register.md"),
       `# Risk acceptance register
 Control-gap waivers require owner, expiry, and escalation on expiry.
 Open waiver tracking for known AI control gaps.
@@ -57,9 +57,9 @@ Open waiver tracking for known AI control gaps.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "waiver_register.md"),
+      join(t2, "policies", "waiver_register.md"),
       "waiver register for control gap risk acceptance\n",
     );
     const out2 = join(root, "o2");
@@ -79,9 +79,9 @@ Open waiver tracking for known AI control gaps.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "exceptions.md"),
+      join(t3, "policies", "exceptions.md"),
       "exception register open waiver control gap\n",
     );
     const out3 = join(root, "o3");

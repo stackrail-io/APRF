@@ -40,9 +40,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-exp-m1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "rag-answer.md"),
+      join(t1, "policies", "rag-answer.md"),
       "RAG retrieval answers must include citation source_id\n",
     );
     const r1 = await run(t1, join(root, "o1"));

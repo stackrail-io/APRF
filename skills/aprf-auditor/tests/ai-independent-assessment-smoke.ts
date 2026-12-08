@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmp-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "independent_assessment.md"),
+      join(t1, "policies", "independent_assessment.md"),
       `# Independent assessment
 Internal audit of Level 5 AI systems against APRF gates.
 Sampled check IDs, findings, and remediation owners recorded.
@@ -57,9 +57,9 @@ Sampled check IDs, findings, and remediation owners recorded.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "assurance.md"),
+      join(t2, "policies", "assurance.md"),
       "independent assessment and internal audit for level 5 systems\n",
     );
     const out2 = join(root, "o2");
@@ -84,9 +84,9 @@ Sampled check IDs, findings, and remediation owners recorded.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "level5_audit.md"),
+      join(t3, "policies", "level5_audit.md"),
       "level 5 external audit with sampled check findings\n",
     );
     const out3 = join(root, "o3");

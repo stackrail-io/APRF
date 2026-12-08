@@ -98,9 +98,9 @@ async function main() {
 
     // Open critical findings → FAIL.
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "cis-benchmark.md"),
+      join(t3, "policies", "cis-benchmark.md"),
       "cis_benchmark checkov policy_as_code\n",
     );
     const out3 = join(root, "o3");
@@ -140,9 +140,9 @@ async function main() {
 
     // Policy-scan docs alone must not block present=false N/A.
     const tPolicyOnly = join(root, "t-policy-only");
-    mkdirSync(join(tPolicyOnly, "docs"), { recursive: true });
+    mkdirSync(join(tPolicyOnly, "policies"), { recursive: true });
     writeFileSync(
-      join(tPolicyOnly, "docs", "checkov.md"),
+      join(tPolicyOnly, "policies", "checkov.md"),
       "checkov tfsec cis_benchmark\n",
     );
     const outPolicyOnly = join(root, "o-policy-only");

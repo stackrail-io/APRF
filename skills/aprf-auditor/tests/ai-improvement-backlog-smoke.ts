@@ -27,9 +27,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-org-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "improvement_backlog.md"),
+      join(t1, "policies", "improvement_backlog.md"),
       "Improvement backlog linked from Sev-1 incident and critical eval failure\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -38,8 +38,8 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
-    writeFileSync(join(t2, "docs", "continual_improvement.md"), "continual improvement backlog\n");
+    mkdirSync(join(t2, "policies"), { recursive: true });
+    writeFileSync(join(t2, "policies", "continual_improvement.md"), "continual improvement backlog\n");
     const out2 = join(root, "o2");
     mkdirSync(join(out2, "imports", "ai-improvement-backlog"), { recursive: true });
     writeFileSync(
@@ -56,8 +56,8 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
-    writeFileSync(join(t3, "docs", "post_incident.md"), "post-incident action improvement backlog\n");
+    mkdirSync(join(t3, "policies"), { recursive: true });
+    writeFileSync(join(t3, "policies", "post_incident.md"), "post-incident action improvement backlog\n");
     const out3 = join(root, "o3");
     mkdirSync(join(out3, "imports", "ai-improvement-backlog"), { recursive: true });
     writeFileSync(
