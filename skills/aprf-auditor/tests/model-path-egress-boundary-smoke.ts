@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-sec-m4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "trust-boundary.md"),
+      join(t1, "policies", "trust-boundary.md"),
       "model_path trust_boundary for tool_runtime_identity\n",
     );
     const r1 = await run(t1, join(root, "o1"));

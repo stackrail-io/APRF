@@ -46,9 +46,9 @@ async function main() {
     throw new Error(`expected not_applicable, got ${r0.summary.statusHint}`);
   }
 
-  mkdirSync(join(targetDir, "docs", "platform"), { recursive: true });
+  mkdirSync(join(targetDir, "policies", "platform"), { recursive: true });
   writeFileSync(
-    join(targetDir, "docs", "platform", "ai_golden_path.md"),
+    join(targetDir, "policies", "platform", "ai_golden_path.md"),
     `
 # AI golden path — deploy GenAI features to production
 

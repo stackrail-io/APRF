@@ -15,7 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedScanRelPath,
+  isSkippedControlEvidenceRelPath,
   listImportFiles,
   readText,
   redact,
@@ -102,6 +102,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 12,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -120,7 +121,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;

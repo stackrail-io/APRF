@@ -63,9 +63,9 @@ async function main() {
     }
 
     const tRot = join(root, "t-rot");
-    mkdirSync(join(tRot, "docs"), { recursive: true });
+    mkdirSync(join(tRot, "policies"), { recursive: true });
     writeFileSync(
-      join(tRot, "docs", "key_rotation_policy.md"),
+      join(tRot, "policies", "key_rotation_policy.md"),
       "# Key rotation\nRotate API keys every 90 days. Prefer short-lived credentials.\n",
     );
     const r1 = await run(tRot, join(root, "o1"));

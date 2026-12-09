@@ -45,13 +45,13 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inc-m1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs", "incidents"), { recursive: true });
+    mkdirSync(join(t1, "policies", "incidents"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "incidents", "abuse-playbook.md"),
+      join(t1, "policies", "incidents", "abuse-playbook.md"),
       "# Abuse playbook\nRespond to prompt injection and misuse.\n",
     );
     writeFileSync(
-      join(t1, "docs", "incidents", "leakage-runbook.md"),
+      join(t1, "policies", "incidents", "leakage-runbook.md"),
       "# Leakage runbook\nContain PII exposure and data exfil.\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -63,9 +63,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs", "incidents"), { recursive: true });
+    mkdirSync(join(t2, "policies", "incidents"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "incidents", "ai-incidents.md"),
+      join(t2, "policies", "incidents", "ai-incidents.md"),
       [
         "# AI incident playbooks",
         "Owner: sre-ai@example.com",
@@ -93,9 +93,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "provider-outage-playbook.md"),
+      join(t3, "policies", "provider-outage-playbook.md"),
       "Provider outage playbook for model API outage\n",
     );
     const out3 = join(root, "o3");

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-mod-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "model-license-review.md"),
+      join(t1, "policies", "model-license-review.md"),
       "# Open-weight model license review\nprovenance review checklist\nfine-tuned model card\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "weights.md"),
+      join(t3, "policies", "weights.md"),
       "huggingface open-weight checkpoint with safetensors\n",
     );
     const out3 = join(root, "o3");

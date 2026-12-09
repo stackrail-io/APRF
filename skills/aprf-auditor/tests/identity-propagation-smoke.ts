@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-authn-m4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "identity-propagation.md"),
+      join(t1, "policies", "identity-propagation.md"),
       "identity_propagation design carries end_user_subject on tool_call hops\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -273,9 +273,9 @@ async function main() {
 
     // design=false import must not FAIL when in-repo design exists
     const tDesign = join(root, "t-design");
-    mkdirSync(join(tDesign, "docs"), { recursive: true });
+    mkdirSync(join(tDesign, "policies"), { recursive: true });
     writeFileSync(
-      join(tDesign, "docs", "identity-propagation.md"),
+      join(tDesign, "policies", "identity-propagation.md"),
       "identity_propagation design subject_binding for privileged tool_call hops\n",
     );
     const outDesignFalse = join(root, "o-design-false");
