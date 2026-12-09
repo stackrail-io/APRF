@@ -27,9 +27,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-org-r5-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "internal_audit_aprf.md"),
+      join(t1, "policies", "internal_audit_aprf.md"),
       "Internal audit APRF evidence sampling with sampled check findings\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -38,8 +38,8 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
-    writeFileSync(join(t2, "docs", "independent_assessment.md"), "independent assessment org sample\n");
+    mkdirSync(join(t2, "policies"), { recursive: true });
+    writeFileSync(join(t2, "policies", "independent_assessment.md"), "independent assessment org sample\n");
     const out2 = join(root, "o2");
     mkdirSync(join(out2, "imports", "ai-org-aprf-sampling"), { recursive: true });
     writeFileSync(
@@ -57,8 +57,8 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
-    writeFileSync(join(t3, "docs", "aprf_sample.md"), "org APRF evidence sampling\n");
+    mkdirSync(join(t3, "policies"), { recursive: true });
+    writeFileSync(join(t3, "policies", "aprf_sample.md"), "org APRF evidence sampling\n");
     const out3 = join(root, "o3");
     mkdirSync(join(out3, "imports", "ai-org-aprf-sampling"), { recursive: true });
     writeFileSync(

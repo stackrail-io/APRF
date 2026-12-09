@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -104,6 +105,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -112,7 +114,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -258,12 +260,12 @@ export function buildAiIacCisPolicyReport(opts: {
   // PASS requires production-AI IaC coverage — generic Terraform / policy
   // config alone must not unlock INF-R3 even with perfect import metrics.
   const inventoryPresent =
-    opts.productionAiIac.found ||
+    opts.productionAiIac.refs.length > 0 ||
     (scopePresent &&
       opts.imported.iacCoversProductionAiInfrastructure === true);
 
   const iacOk =
-    opts.productionAiIac.found ||
+    opts.productionAiIac.refs.length > 0 ||
     opts.imported.iacCoversProductionAiInfrastructure === true;
   const cisOk = opts.imported.cisAlignedPolicyChecksOnEveryApplyOrPr === true;
   const reportOk = opts.imported.policyScanReportPresent === true;
@@ -418,15 +420,23 @@ export const aiIacCisPolicyCollector: Collector = {
       (path, text) => IAC_RE.test(path) || IAC_RE.test(text),
       12,
     );
+    const prodAiIacMatch = (path: string, text: string) => {
+      const hasIac = IAC_RE.test(path) || IAC_RE.test(text);
+      const hasProdAi =
+        PROD_AI_IAC_RE.test(path) || PROD_AI_IAC_RE.test(text);
+      return hasIac && hasProdAi;
+    };
+    const prodAiIacScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      prodAiIacMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const prodAiIacRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => {
-        const hasIac = IAC_RE.test(path) || IAC_RE.test(text);
-        const hasProdAi =
-          PROD_AI_IAC_RE.test(path) || PROD_AI_IAC_RE.test(text);
-        return hasIac && hasProdAi;
-      },
+      prodAiIacMatch,
       10,
     );
     const policyRefs = collectRefs(
@@ -456,7 +466,7 @@ export const aiIacCisPolicyCollector: Collector = {
         assessedAt: ctx.assessedAt.toISOString(),
         iacModules: { found: iacRefs.length > 0, refs: iacRefs },
         productionAiIac: {
-          found: prodAiIacRefs.length > 0,
+          found: prodAiIacScopeRefs.length > 0,
           refs: prodAiIacRefs,
         },
         cisPolicyScanConfig: { found: policyRefs.length > 0, refs: policyRefs },

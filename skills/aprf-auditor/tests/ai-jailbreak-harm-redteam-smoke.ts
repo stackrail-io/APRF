@@ -84,9 +84,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "jailbreak-suite.md"),
+      join(t3, "policies", "jailbreak-suite.md"),
       "jailbreak_suite reused security injection corpus\n",
     );
     const out3 = join(root, "o3");

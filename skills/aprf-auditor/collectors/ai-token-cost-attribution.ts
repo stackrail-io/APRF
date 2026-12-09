@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -99,6 +100,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -107,7 +109,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -310,29 +312,37 @@ export const aiTokenCostAttributionCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const tokenCost = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const tokenCost = scoped(
       (path, text) => TOKEN_COST_RE.test(path) || TOKEN_COST_RE.test(text),
       10,
     );
-    const requestLabel = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const requestLabel = scoped(
       (path, text) =>
         (REQUEST_LABEL_RE.test(path) || REQUEST_LABEL_RE.test(text)) &&
         (TOKEN_COST_RE.test(path + text) || /metric|label|attribute/i.test(path + text)),
       8,
     );
-    const featureLabel = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const featureLabel = scoped(
       (path, text) => FEATURE_LABEL_RE.test(path) || FEATURE_LABEL_RE.test(text),
       8,
     );
-    const tenantLabel = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const tenantLabel = scoped(
       (path, text) => TENANT_LABEL_RE.test(path) || TENANT_LABEL_RE.test(text),
       8,
     );
@@ -340,10 +350,10 @@ export const aiTokenCostAttributionCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiTokenCostAttributionReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      tokenCost: { found: tokenCost.length > 0, refs: tokenCost },
-      requestLabel: { found: requestLabel.length > 0, refs: requestLabel },
-      featureLabel: { found: featureLabel.length > 0, refs: featureLabel },
-      tenantLabel: { found: tenantLabel.length > 0, refs: tenantLabel },
+      tokenCost: tokenCost,
+      requestLabel: requestLabel,
+      featureLabel: featureLabel,
+      tenantLabel: tenantLabel,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

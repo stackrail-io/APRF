@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -86,6 +87,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -94,7 +96,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -113,6 +115,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -244,9 +247,10 @@ export function buildAiPromptCacheReport(opts: {
     windowOk &&
     ageOk;
   const exclusionsOk =
-    opts.exclusions.found || opts.imported.exclusionsDocumented === true;
+    opts.exclusions.refs.length > 0 ||
+    opts.imported.exclusionsDocumented === true;
   const enabledOk =
-    opts.cache.found || opts.imported.cacheEnabled === true;
+    opts.cache.refs.length > 0 || opts.imported.cacheEnabled === true;
   const importFresh = measuredAtFresh(opts.imported.measuredAt);
 
   let statusHint: AiPromptCacheReport["summary"]["statusHint"];
@@ -341,39 +345,52 @@ export const aiPromptCacheCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
-    const cacheRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const cacheRefs = scoped(
       (path, text) => {
         if (!CACHE_RE.test(path) && !CACHE_RE.test(text)) return false;
         return (
-          AI_PATH_RE.test(path) ||
-          AI_PATH_RE.test(text) ||
-          CACHE_RE.test(path)
-        );
-      },
+        AI_PATH_RE.test(path) ||
+        AI_PATH_RE.test(text) ||
+        CACHE_RE.test(path)
+      );
+        },
+      16,
     );
-    const exclusionRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const exclusionRefs = scoped(
       (path, text) => {
         if (!EXCLUSION_RE.test(path) && !EXCLUSION_RE.test(text)) return false;
         return (
-          CACHE_RE.test(path) ||
-          CACHE_RE.test(text) ||
-          /\b(prompt|llm|completion|cache)\b/i.test(path + "\n" + text)
-        );
-      },
+        CACHE_RE.test(path) ||
+        CACHE_RE.test(text) ||
+        /\b(prompt|llm|completion|cache)\b/i.test(path + "\n" + text)
+      );
+        },
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiPromptCacheReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      cache: { found: cacheRefs.length > 0, refs: cacheRefs },
-      exclusions: { found: exclusionRefs.length > 0, refs: exclusionRefs },
+      cache: cacheRefs,
+      exclusions: exclusionRefs,
       aiSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
@@ -407,7 +424,10 @@ export const aiPromptCacheCollector: Collector = {
     ];
 
     for (const r of [
-      ...new Set([...cacheRefs.slice(0, 4), ...exclusionRefs.slice(0, 2)]),
+      ...new Set([
+        ...cacheRefs.refs.slice(0, 4),
+        ...exclusionRefs.refs.slice(0, 2),
+      ]),
     ]) {
       nodes.push({
         id: `${PLUGIN_ID}:ref:${r}`,

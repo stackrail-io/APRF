@@ -98,9 +98,9 @@ async function main() {
 
     // Open critical findings → FAIL.
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "cis-benchmark.md"),
+      join(t3, "policies", "cis-benchmark.md"),
       "cis_benchmark checkov policy_as_code\n",
     );
     const out3 = join(root, "o3");
@@ -140,9 +140,9 @@ async function main() {
 
     // Policy-scan docs alone must not block present=false N/A.
     const tPolicyOnly = join(root, "t-policy-only");
-    mkdirSync(join(tPolicyOnly, "docs"), { recursive: true });
+    mkdirSync(join(tPolicyOnly, "policies"), { recursive: true });
     writeFileSync(
-      join(tPolicyOnly, "docs", "checkov.md"),
+      join(tPolicyOnly, "policies", "checkov.md"),
       "checkov tfsec cis_benchmark\n",
     );
     const outPolicyOnly = join(root, "o-policy-only");
@@ -160,6 +160,42 @@ async function main() {
     if (rPolicyOnly.summary.statusHint !== "not_applicable") {
       throw new Error(
         `policy-scan without prod-AI IaC must allow N/A: ${JSON.stringify(rPolicyOnly.summary)}`,
+      );
+    }
+
+    // .github/actions terraform/bedrock overrides present=false N/A, not PASS.
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "deploy-ai"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "deploy-ai", "action.yml"),
+      "name: deploy\nruns:\n  using: composite\n  steps:\n    - run: terraform apply -auto-approve\n      shell: bash\n# production bedrock serving\n",
+    );
+    const outActions = join(root, "o-actions");
+    mkdirSync(join(outActions, "imports", "ai-iac-cis-policy"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "ai-iac-cis-policy", "coverage.json"),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        productionAiInfrastructurePresent: false,
+        iacCoversProductionAiInfrastructure: true,
+        cisAlignedPolicyChecksOnEveryApplyOrPr: true,
+        policyScanReportPresent: true,
+        openCriticalFindingsUnwaived: 0,
+      }),
+    );
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions production-AI IaC must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
       );
     }
 

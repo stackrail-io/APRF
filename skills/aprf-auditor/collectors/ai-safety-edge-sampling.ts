@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -97,6 +98,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -105,7 +107,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -302,29 +304,37 @@ export const aiSafetyEdgeSamplingCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const planRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const planRefs = scoped(
       (path, text) => PLAN_RE.test(path) || PLAN_RE.test(text),
       10,
     );
-    const packetRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const packetRefs = scoped(
       (path, text) => PACKET_RE.test(path) || PACKET_RE.test(text),
       10,
     );
-    const cadenceRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const cadenceRefs = scoped(
       (path, text) =>
         CADENCE_RE.test(path) ||
         ((PLAN_RE.test(path) || PLAN_RE.test(text)) && CADENCE_RE.test(text)),
       8,
     );
-    const backlogRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const backlogRefs = scoped(
       (path, text) => BACKLOG_RE.test(path) || BACKLOG_RE.test(text),
       8,
     );
@@ -332,10 +342,10 @@ export const aiSafetyEdgeSamplingCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiSafetyEdgeSamplingReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      plan: { found: planRefs.length > 0, refs: planRefs },
-      packet: { found: packetRefs.length > 0, refs: packetRefs },
-      cadence: { found: cadenceRefs.length > 0, refs: cadenceRefs },
-      backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
+      plan: planRefs,
+      packet: packetRefs,
+      cadence: cadenceRefs,
+      backlog: backlogRefs,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

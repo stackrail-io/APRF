@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -88,6 +89,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -96,7 +98,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -115,6 +117,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -248,8 +251,8 @@ export function buildAiRetryAmplificationReport(opts: {
   // Finite retries always required; loops via repo signal, import, or
   // amplification suite that attests client paths are bounded without agents.
   const configOk =
-    (opts.retry.found || opts.imported.finiteRetries === true) &&
-    (opts.loops.found ||
+    (opts.retry.refs.length > 0 || opts.imported.finiteRetries === true) &&
+    (opts.loops.refs.length > 0 ||
       opts.imported.finiteLoops === true ||
       opts.imported.amplificationBounded === true);
   const ampOk = opts.imported.amplificationBounded === true && ageOk;
@@ -343,49 +346,61 @@ export const aiRetryAmplificationCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
-    const retryRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const retryRefs = scoped(
       (path, text) => {
         if (!RETRY_RE.test(path) && !RETRY_RE.test(text)) return false;
         return (
-          AI_PATH_RE.test(path) ||
-          AI_PATH_RE.test(text) ||
-          RETRY_RE.test(path)
-        );
-      },
+        AI_PATH_RE.test(path) ||
+        AI_PATH_RE.test(text) ||
+        RETRY_RE.test(path)
+      );
+        },
+      16,
     );
-    const loopRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const loopRefs = scoped(
       (path, text) => {
         if (!LOOP_BUDGET_RE.test(path) && !LOOP_BUDGET_RE.test(text)) return false;
         return (
-          AI_PATH_RE.test(path) ||
-          AI_PATH_RE.test(text) ||
-          LOOP_BUDGET_RE.test(path)
-        );
-      },
+        AI_PATH_RE.test(path) ||
+        AI_PATH_RE.test(text) ||
+        LOOP_BUDGET_RE.test(path)
+      );
+        },
+      16,
     );
-    const ampRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const ampRefs = scoped(
       (path, text) =>
         /(test|spec|e2e|fixture)/i.test(path) &&
         (AMP_TEST_RE.test(text) ||
-          (RETRY_RE.test(text) &&
-            /\b(bound|ceiling|token|cost|spend)\b/i.test(text))),
+        (RETRY_RE.test(text) &&
+        /\b(bound|ceiling|token|cost|spend)\b/i.test(text))),
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiRetryAmplificationReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      retry: { found: retryRefs.length > 0, refs: retryRefs },
-      loops: { found: loopRefs.length > 0, refs: loopRefs },
-      ampTests: { found: ampRefs.length > 0, refs: ampRefs },
+      retry: retryRefs,
+      loops: loopRefs,
+      ampTests: ampRefs,
       aiSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
@@ -422,9 +437,9 @@ export const aiRetryAmplificationCollector: Collector = {
 
     for (const r of [
       ...new Set([
-        ...retryRefs.slice(0, 4),
-        ...loopRefs.slice(0, 2),
-        ...ampRefs.slice(0, 2),
+        ...retryRefs.refs.slice(0, 4),
+        ...loopRefs.refs.slice(0, 2),
+        ...ampRefs.refs.slice(0, 2),
       ]),
     ]) {
       nodes.push({

@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmp-r3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "independent_assessment.md"),
+      join(t1, "policies", "independent_assessment.md"),
       `# Independent assessment
 Internal audit of Level 5 AI systems against APRF gates.
 Sampled check IDs, findings, and remediation owners recorded.
@@ -57,9 +57,9 @@ Sampled check IDs, findings, and remediation owners recorded.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "assurance.md"),
+      join(t2, "policies", "assurance.md"),
       "independent assessment and internal audit for level 5 systems\n",
     );
     const out2 = join(root, "o2");
@@ -84,9 +84,9 @@ Sampled check IDs, findings, and remediation owners recorded.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "level5_audit.md"),
+      join(t3, "policies", "level5_audit.md"),
       "level 5 external audit with sampled check findings\n",
     );
     const out3 = join(root, "o3");
@@ -107,6 +107,33 @@ Sampled check IDs, findings, and remediation owners recorded.
     const r3 = await runCollector(t3, out3);
     if (r3.summary.statusHint !== "fail" || r3.summary.cmpR3Satisfied !== false) {
       throw new Error(`expected fail, got ${JSON.stringify(r3.summary)}`);
+    }
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "independent_assessment.md"),
+      `# Independent assessment
+Internal audit of Level 5 AI systems against APRF gates.
+Sampled check IDs, findings, and remediation owners recorded.
+`,
+    );
+    const rDocs = await runCollector(tDocs, join(root, "o-docs"));
+    if (
+      rDocs.signals.assessment.found ||
+      rDocs.signals.assessment.refs.length > 0
+    ) {
+      throw new Error(
+        `docs/ must not count as assessment evidence: ${JSON.stringify(rDocs.signals)}`,
+      );
+    }
+    if (
+      rDocs.summary.statusHint === "pass" ||
+      rDocs.summary.statusHint === "partial"
+    ) {
+      throw new Error(
+        `docs-only tree must not be control evidence: ${JSON.stringify(rDocs.summary)}`,
+      );
     }
 
     console.log("ai-independent-assessment smoke OK");

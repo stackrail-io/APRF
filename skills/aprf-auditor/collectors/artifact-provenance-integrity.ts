@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -113,6 +114,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 12,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -132,7 +134,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -236,6 +238,12 @@ export function buildArtifactProvenanceIntegrityReport(opts: {
     opts.slsa.found ||
     opts.ociProvenance.found ||
     opts.modelChecksum.found;
+  const verificationEvidence =
+    opts.cosign.refs.length > 0 ||
+    opts.notation.refs.length > 0 ||
+    opts.slsa.refs.length > 0 ||
+    opts.ociProvenance.refs.length > 0 ||
+    opts.modelChecksum.refs.length > 0;
   // Digest pins / block-unverified policy prove an artifact surface exists —
   // they must not be N/A-laundered even though pins alone ≠ PASS.
   const gateSignalsPresent =
@@ -294,7 +302,7 @@ export function buildArtifactProvenanceIntegrityReport(opts: {
     IMPORT_MAX_AGE_DAYS,
   );
   const verificationPresent =
-    verificationSignal ||
+    verificationEvidence ||
     opts.imported.provenanceOrIntegrityVerificationConfigured === true;
   const verifiedOk =
     opts.imported.productionPullsVerifiedAgainstDigestOrSignaturePct === 100;
@@ -430,45 +438,39 @@ export const artifactProvenanceIntegrityCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const cosignRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
-      (p, t) => COSIGN_RE.test(p) || COSIGN_RE.test(t),
-      10,
-    );
-    const notationRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit: number,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+    const cosign = scoped((p, t) => COSIGN_RE.test(p) || COSIGN_RE.test(t), 10);
+    const notation = scoped(
       (p, t) => NOTATION_RE.test(p) || NOTATION_RE.test(t),
       10,
     );
-    const slsaRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
-      (p, t) => SLSA_RE.test(p) || SLSA_RE.test(t),
-      10,
-    );
-    const ociRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const slsa = scoped((p, t) => SLSA_RE.test(p) || SLSA_RE.test(t), 10);
+    const ociProvenance = scoped(
       (p, t) => OCI_PROVENANCE_RE.test(p) || OCI_PROVENANCE_RE.test(t),
       10,
     );
-    const checksumRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const modelChecksum = scoped(
       (p, t) => MODEL_CHECKSUM_RE.test(p) || MODEL_CHECKSUM_RE.test(t),
       10,
     );
-    const digestRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const digestPin = scoped(
       (p, t) => DIGEST_PIN_RE.test(p) || DIGEST_PIN_RE.test(t),
       10,
     );
-    const blockRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const blockUnverified = scoped(
       (p, t) => BLOCK_UNVERIFIED_RE.test(p) || BLOCK_UNVERIFIED_RE.test(t),
       10,
     );
@@ -476,13 +478,13 @@ export const artifactProvenanceIntegrityCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildArtifactProvenanceIntegrityReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      cosign: { found: cosignRefs.length > 0, refs: cosignRefs },
-      notation: { found: notationRefs.length > 0, refs: notationRefs },
-      slsa: { found: slsaRefs.length > 0, refs: slsaRefs },
-      ociProvenance: { found: ociRefs.length > 0, refs: ociRefs },
-      modelChecksum: { found: checksumRefs.length > 0, refs: checksumRefs },
-      digestPin: { found: digestRefs.length > 0, refs: digestRefs },
-      blockUnverified: { found: blockRefs.length > 0, refs: blockRefs },
+      cosign,
+      notation,
+      slsa,
+      ociProvenance,
+      modelChecksum,
+      digestPin,
+      blockUnverified,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

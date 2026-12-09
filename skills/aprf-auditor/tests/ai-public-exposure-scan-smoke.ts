@@ -46,9 +46,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inf-m1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "vector-store.md"),
+      join(t1, "policies", "vector-store.md"),
       "pinecone vector_db for rag retrieval\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -130,9 +130,9 @@ async function main() {
 
     // Inventory in-repo ignores present=false N/A launder.
     const tOverride = join(root, "t-override");
-    mkdirSync(join(tOverride, "docs"), { recursive: true });
+    mkdirSync(join(tOverride, "policies"), { recursive: true });
     writeFileSync(
-      join(tOverride, "docs", "mlflow.md"),
+      join(tOverride, "policies", "mlflow.md"),
       "mlflow control_plane admin_console\n",
     );
     const outOverride = join(root, "o-override");
@@ -193,9 +193,9 @@ async function main() {
 
     // Private-only path (no edge auth flag) with inventory + scan metrics.
     const tPrivate = join(root, "t-private");
-    mkdirSync(join(tPrivate, "docs"), { recursive: true });
+    mkdirSync(join(tPrivate, "policies"), { recursive: true });
     writeFileSync(
-      join(tPrivate, "docs", "weaviate.md"),
+      join(tPrivate, "policies", "weaviate.md"),
       "weaviate vector_db private network\n",
     );
     const outPrivate = join(root, "o-private");
@@ -219,6 +219,43 @@ async function main() {
     ) {
       throw new Error(
         `private-only path expected pass: ${JSON.stringify(rPrivate.summary)}`,
+      );
+    }
+
+    // docs/ inventory overrides present=false N/A but cannot unlock PASS.
+    const tDocsOverride = join(root, "t-docs-override");
+    mkdirSync(join(tDocsOverride, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocsOverride, "docs", "vector-store.md"),
+      "pinecone vector_db for rag retrieval\n",
+    );
+    const outDocsOverride = join(root, "o-docs-override");
+    mkdirSync(join(outDocsOverride, "imports", "ai-public-exposure-scan"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsOverride,
+        "imports",
+        "ai-public-exposure-scan",
+        "coverage.json",
+      ),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        aiDataStoresOrControlPlanesPresent: false,
+        publiclyReachableUnauthenticatedCount: 0,
+        openHighOrCriticalFindingsUnwaived: 0,
+        authenticatedEdgeControlsConfigured: true,
+        cspmOrNetworkScanPresent: true,
+      }),
+    );
+    const rDocsOverride = await run(tDocsOverride, outDocsOverride);
+    if (rDocsOverride.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocsOverride.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocsOverride.summary)}`,
       );
     }
 

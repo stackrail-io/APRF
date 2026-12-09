@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,6 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -106,7 +108,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -315,27 +317,35 @@ export const aiSafetyEvalGatesCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const suiteRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const suiteRefs = scoped(
       (path, text) => SUITE_RE.test(path) || SUITE_RE.test(text),
       10,
     );
-    const thresholdRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const thresholdRefs = scoped(
       (path, text) => THRESHOLD_RE.test(path) || THRESHOLD_RE.test(text),
       10,
     );
-    const gateRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const gateRefs = scoped(
       (path, text) => GATE_RE.test(path) || GATE_RE.test(text),
       10,
     );
-    const waiverRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const waiverRefs = scoped(
       (path, text) =>
         WAIVER_RE.test(path) ||
         ((SUITE_RE.test(path) || GATE_RE.test(path)) && WAIVER_RE.test(text)),
@@ -345,10 +355,10 @@ export const aiSafetyEvalGatesCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiSafetyEvalGatesReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      suite: { found: suiteRefs.length > 0, refs: suiteRefs },
-      thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
-      gate: { found: gateRefs.length > 0, refs: gateRefs },
-      waiver: { found: waiverRefs.length > 0, refs: waiverRefs },
+      suite: suiteRefs,
+      thresholds: thresholdRefs,
+      gate: gateRefs,
+      waiver: waiverRefs,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

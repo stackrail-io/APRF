@@ -18,6 +18,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -97,6 +98,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -105,7 +107,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -312,10 +314,19 @@ export const aiUserRationaleCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const catalogMatch = (path: string, text: string) =>
+      CATALOG_RE.test(path) || CATALOG_RE.test(text);
+    const catalogScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      catalogMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const catalogRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => CATALOG_RE.test(path) || CATALOG_RE.test(text),
+      catalogMatch,
       10,
     );
     const rationaleRefs = collectRefs(
@@ -337,7 +348,7 @@ export const aiUserRationaleCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiUserRationaleReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      catalog: { found: catalogRefs.length > 0, refs: catalogRefs },
+      catalog: { found: catalogScopeRefs.length > 0, refs: catalogRefs },
       rationale: { found: rationaleRefs.length > 0, refs: rationaleRefs },
       sample: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,

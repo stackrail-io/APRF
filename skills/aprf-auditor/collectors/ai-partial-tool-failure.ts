@@ -20,6 +20,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -97,6 +98,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -114,7 +116,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -134,6 +136,7 @@ function detectToolAgentSignals(
         TOOL_AGENT_RE.test(path) ||
         /\b(tool_calls|function_call|ToolMessage|execute_tool)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -341,42 +344,54 @@ export const aiPartialToolFailureCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const toolAgentSignals = detectToolAgentSignals(
       ctx.targetPath,
       maxFiles,
     );
 
-    const handlingRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const handlingRefs = scoped(
       (path, text) => {
         if (!PARTIAL_FAIL_RE.test(path) && !PARTIAL_FAIL_RE.test(text)) {
-          return false;
+        return false;
         }
         return (
-          TOOL_AGENT_RE.test(path) ||
-          TOOL_AGENT_RE.test(text) ||
-          PARTIAL_FAIL_RE.test(path)
-        );
-      },
+        TOOL_AGENT_RE.test(path) ||
+        TOOL_AGENT_RE.test(text) ||
+        PARTIAL_FAIL_RE.test(path)
+      );
+        },
       10,
     );
-    const testRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const testRefs = scoped(
       (path, text) =>
         TEST_EVIDENCE_RE.test(path) ||
         (/(test|spec|e2e|fixture|chaos|simulat|replay|contract)/i.test(path) &&
-          (TEST_EVIDENCE_RE.test(text) ||
-            (PARTIAL_FAIL_RE.test(text) && TOOL_AGENT_RE.test(text)))),
+        (TEST_EVIDENCE_RE.test(text) ||
+        (PARTIAL_FAIL_RE.test(text) && TOOL_AGENT_RE.test(text)))),
       8,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiPartialToolFailureReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      handling: { found: handlingRefs.length > 0, refs: handlingRefs },
-      testEvidence: { found: testRefs.length > 0, refs: testRefs },
+      handling: handlingRefs,
+      testEvidence: testRefs,
       toolAgentSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

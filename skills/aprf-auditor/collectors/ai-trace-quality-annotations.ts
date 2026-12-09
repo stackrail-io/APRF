@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -94,6 +95,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -102,7 +104,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -292,21 +294,31 @@ export const aiTraceQualityAnnotationsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const annotation = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const annotation = scoped(
       (path, text) => ANNOTATION_RE.test(path) || ANNOTATION_RE.test(text),
       10,
     );
-    const schemaTool = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const schemaTool = scoped(
       (path, text) => SCHEMA_TOOL_RE.test(path) || SCHEMA_TOOL_RE.test(text),
       8,
     );
-    const evalLoop = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const evalLoop = scoped(
       (path, text) =>
         (EVAL_LOOP_RE.test(path) || EVAL_LOOP_RE.test(text)) &&
         (ANNOTATION_RE.test(path + text) || /annotat|label/i.test(path + text)),
@@ -316,9 +328,9 @@ export const aiTraceQualityAnnotationsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiTraceQualityAnnotationsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      annotation: { found: annotation.length > 0, refs: annotation },
-      schemaTool: { found: schemaTool.length > 0, refs: schemaTool },
-      evalLoop: { found: evalLoop.length > 0, refs: evalLoop },
+      annotation: annotation,
+      schemaTool: schemaTool,
+      evalLoop: evalLoop,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

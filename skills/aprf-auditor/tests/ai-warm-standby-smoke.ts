@@ -40,9 +40,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-rel-r6-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "vllm-cluster.md"),
+      join(t1, "policies", "vllm-cluster.md"),
       "self-hosted vllm inference cluster on gpu_fleet\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -54,9 +54,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "warm-standby.md"),
+      join(t2, "policies", "warm-standby.md"),
       "warm_standby inference + standby_capacity covers declared_peak\n",
     );
     const out2 = join(root, "o2");

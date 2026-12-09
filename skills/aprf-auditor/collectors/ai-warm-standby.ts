@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,6 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -116,7 +118,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -326,10 +328,19 @@ export const aiWarmStandbyCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const selfHostedMatch = (path: string, text: string) =>
+      SELF_HOSTED_RE.test(path) || SELF_HOSTED_RE.test(text);
+    const selfHostedScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      selfHostedMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const selfHostedRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SELF_HOSTED_RE.test(path) || SELF_HOSTED_RE.test(text),
+      selfHostedMatch,
       10,
     );
     const warmStandbyRefs = collectRefs(
@@ -356,7 +367,7 @@ export const aiWarmStandbyCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiWarmStandbyReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      selfHosted: { found: selfHostedRefs.length > 0, refs: selfHostedRefs },
+      selfHosted: { found: selfHostedScopeRefs.length > 0, refs: selfHostedRefs },
       warmStandby: {
         found: warmStandbyRefs.length > 0,
         refs: warmStandbyRefs,

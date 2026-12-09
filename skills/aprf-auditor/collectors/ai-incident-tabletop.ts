@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -92,6 +93,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -100,7 +102,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -287,31 +289,43 @@ export const aiIncidentTabletopCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const tabletop = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const tabletop = scoped(
       (path, text) =>
         (TABLETOP_RE.test(path) || TABLETOP_RE.test(text)) &&
         (AI_SCENARIO_RE.test(path) ||
-          AI_SCENARIO_RE.test(text) ||
-          /ai|llm|agent|prompt/i.test(path + text)),
+        AI_SCENARIO_RE.test(text) ||
+        /ai|llm|agent|prompt/i.test(path + text)),
       10,
     );
-    const afterAction = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const afterAction = scoped(
       (path, text) =>
         AFTER_ACTION_RE.test(path) ||
         ((TABLETOP_RE.test(path) || TABLETOP_RE.test(text)) &&
-          AFTER_ACTION_RE.test(text)),
+        AFTER_ACTION_RE.test(text)),
       10,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiIncidentTabletopReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      tabletop: { found: tabletop.length > 0, refs: tabletop },
-      afterAction: { found: afterAction.length > 0, refs: afterAction },
+      tabletop: tabletop,
+      afterAction: afterAction,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,6 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -106,7 +108,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -303,27 +305,35 @@ export const aiOpsMetricsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const latency = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const latency = scoped(
       (path, text) => LATENCY_RE.test(path) || LATENCY_RE.test(text),
       10,
     );
-    const errorRate = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const errorRate = scoped(
       (path, text) => ERROR_RE.test(path) || ERROR_RE.test(text),
       8,
     );
-    const quality = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const quality = scoped(
       (path, text) => QUALITY_RE.test(path) || QUALITY_RE.test(text),
       8,
     );
-    const exporter = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const exporter = scoped(
       (path, text) =>
         METRICS_EXPORT_RE.test(path) || METRICS_EXPORT_RE.test(text),
       6,
@@ -332,10 +342,10 @@ export const aiOpsMetricsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiOpsMetricsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      latency: { found: latency.length > 0, refs: latency },
-      errorRate: { found: errorRate.length > 0, refs: errorRate },
-      quality: { found: quality.length > 0, refs: quality },
-      exporter: { found: exporter.length > 0, refs: exporter },
+      latency: latency,
+      errorRate: errorRate,
+      quality: quality,
+      exporter: exporter,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

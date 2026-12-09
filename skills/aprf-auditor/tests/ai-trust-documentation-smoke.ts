@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-cmp-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "trust_center.md"),
+      join(t1, "policies", "trust_center.md"),
       `# AI Trust Center
 Public trust doc covering identity, safety evaluation, data handling, and incident contact.
 APRF pillar mapping table links Core Profile controls.
@@ -54,9 +54,9 @@ APRF pillar mapping table links Core Profile controls.
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "security_whitepaper.md"),
+      join(t2, "policies", "security_whitepaper.md"),
       "customer-facing trust center with APRF pillar mapping\n",
     );
     const out2 = join(root, "o2");
@@ -82,9 +82,9 @@ APRF pillar mapping table links Core Profile controls.
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "ai_trust.md"),
+      join(t3, "policies", "ai_trust.md"),
       "public trust doc and core profile mapping table\n",
     );
     const out3 = join(root, "o3");

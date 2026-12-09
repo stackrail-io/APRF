@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -103,6 +104,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -111,7 +113,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -253,7 +255,8 @@ export function buildAiRuntimePatchingReport(opts: {
     opts.imported.productionAiRuntimeEnvironmentsPresent === true;
   // PASS requires runtime inventory — SLA / CVE / waiver docs alone must not
   // unlock INF-M2 even with perfect import metrics.
-  const inventoryPresent = opts.runtimeInventory.found || scopePresent;
+  const inventoryPresent =
+    opts.runtimeInventory.refs.length > 0 || scopePresent;
 
   const slaDocOk = opts.imported.patchingSlaDocumented === true;
   const withinSlaOk =
@@ -408,12 +411,16 @@ export const aiRuntimePatchingCollector: Collector = {
       (path, text) => SLA_RE.test(path) || SLA_RE.test(text),
       10,
     );
-    const invRefs = collectRefs(
+    const invMatch = (path: string, text: string) =>
+      RUNTIME_INV_RE.test(path) || RUNTIME_INV_RE.test(text);
+    const invScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => RUNTIME_INV_RE.test(path) || RUNTIME_INV_RE.test(text),
+      invMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const invRefs = collectRefs(ctx.targetPath, maxFiles, invMatch, 10);
     const cveRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -432,7 +439,7 @@ export const aiRuntimePatchingCollector: Collector = {
       buildAiRuntimePatchingReport({
         assessedAt: ctx.assessedAt.toISOString(),
         patchingSla: { found: slaRefs.length > 0, refs: slaRefs },
-        runtimeInventory: { found: invRefs.length > 0, refs: invRefs },
+        runtimeInventory: { found: invScopeRefs.length > 0, refs: invRefs },
         cveOrAgeScan: { found: cveRefs.length > 0, refs: cveRefs },
         waivers: { found: waiverRefs.length > 0, refs: waiverRefs },
         imported,

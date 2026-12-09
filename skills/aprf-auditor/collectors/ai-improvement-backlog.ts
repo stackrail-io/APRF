@@ -10,6 +10,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -78,6 +79,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
@@ -85,7 +87,7 @@ function collectRefs(
     extensions: [".yml", ".yaml", ".json", ".md", ".txt", ".csv"],
   })) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -248,21 +250,35 @@ export const aiImprovementBacklogCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const contextSignals =
       collectRefs(
         ctx.targetPath,
         maxFiles,
         (p, t) => PATH_RE.test(p) || PATH_RE.test(t),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
-    const backlogRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const backlogRefs = scoped(
       (p, t) => BACKLOG_RE.test(p) || BACKLOG_RE.test(t),
+      16,
     );
-    const linkRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const linkRefs = scoped(
       (p, t) =>
         (LINK_RE.test(p) || LINK_RE.test(t)) &&
         (BACKLOG_RE.test(t) || PATH_RE.test(p)),
@@ -272,8 +288,8 @@ export const aiImprovementBacklogCollector: Collector = {
     const report = buildAiImprovementBacklogReport({
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
-        backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
-        linkage: { found: linkRefs.length > 0, refs: linkRefs },
+        backlog: backlogRefs,
+        linkage: linkRefs,
       },
       contextSignals,
       imported,

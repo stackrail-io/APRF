@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -92,6 +93,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -100,7 +102,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -298,32 +300,41 @@ export const aiSafetyQualityAlertsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const safetyQuality = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const safetyQuality = scoped(
       (path, text) =>
         SAFETY_QUALITY_RE.test(path) || SAFETY_QUALITY_RE.test(text),
       10,
     );
-    const paging = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const paging = scoped(
       (path, text) =>
         (PAGING_RE.test(path) || PAGING_RE.test(text)) &&
         (SAFETY_QUALITY_RE.test(path + text) ||
-          THRESHOLD_OWNER_RE.test(text) ||
-          /alert|pager|on[_-]?call/i.test(path)),
+        THRESHOLD_OWNER_RE.test(text) ||
+        /alert|pager|on[_-]?call/i.test(path)),
       10,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiSafetyQualityAlertsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      safetyQuality: {
-        found: safetyQuality.length > 0,
-        refs: safetyQuality,
-      },
-      paging: { found: paging.length > 0, refs: paging },
+      safetyQuality: safetyQuality,
+      paging: paging,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

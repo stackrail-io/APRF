@@ -11,6 +11,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -88,6 +89,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   for (const f of walkFiles(targetPath, {
@@ -95,7 +97,7 @@ function collectRefs(
     extensions: [...SCAN_EXTENSIONS_DOCS],
   })) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -255,23 +257,37 @@ export const aiLeadershipReviewCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const contextSignals =
       collectRefs(
         ctx.targetPath,
         maxFiles,
         (p, t) => PATH_RE.test(p) || PATH_RE.test(t),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
-    const reviewRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const reviewRefs = scoped(
       (p, t) =>
         (REVIEW_RE.test(p) || REVIEW_RE.test(t)) &&
         (PATH_RE.test(p) || PATH_RE.test(t) || REVIEW_RE.test(t)),
+      16,
     );
-    const actionRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const actionRefs = scoped(
       (p, t) =>
         (ACTION_RE.test(p) || ACTION_RE.test(t)) &&
         (REVIEW_RE.test(t) || PATH_RE.test(p)),
@@ -281,8 +297,8 @@ export const aiLeadershipReviewCollector: Collector = {
     const report = buildAiLeadershipReviewReport({
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
-        review: { found: reviewRefs.length > 0, refs: reviewRefs },
-        actions: { found: actionRefs.length > 0, refs: actionRefs },
+        review: reviewRefs,
+        actions: actionRefs,
       },
       contextSignals,
       imported,

@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -88,6 +89,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -96,7 +98,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -115,6 +117,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -244,7 +247,7 @@ export function buildAiModelRoutingReport(opts: {
     opts.imported.misrouteMonitored === true && windowOk && ageOk;
   const evalOk = opts.imported.evalWithinTolerance === true;
   const policyOk =
-    opts.routing.found || opts.imported.routingEnabled === true;
+    opts.routing.refs.length > 0 || opts.imported.routingEnabled === true;
   const importFresh = measuredAtFresh(opts.imported.measuredAt);
 
   let statusHint: AiModelRoutingReport["summary"]["statusHint"];
@@ -336,40 +339,53 @@ export const aiModelRoutingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
-    const routingRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const routingRefs = scoped(
       (path, text) => {
         if (!ROUTING_RE.test(path) && !ROUTING_RE.test(text)) return false;
         return (
-          AI_PATH_RE.test(path) ||
-          AI_PATH_RE.test(text) ||
-          ROUTING_RE.test(path)
-        );
-      },
+        AI_PATH_RE.test(path) ||
+        AI_PATH_RE.test(text) ||
+        ROUTING_RE.test(path)
+      );
+        },
+      16,
     );
-    const evalRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const evalRefs = scoped(
       (path, text) => {
         const hasEval = EVAL_RE.test(path) || EVAL_RE.test(text);
         const hasRoute =
-          ROUTING_RE.test(path) ||
-          ROUTING_RE.test(text) ||
-          MISROUTE_RE.test(text) ||
-          /\b(cheap|premium|router)\b/i.test(text);
+        ROUTING_RE.test(path) ||
+        ROUTING_RE.test(text) ||
+        MISROUTE_RE.test(text) ||
+        /\b(cheap|premium|router)\b/i.test(text);
         return hasEval && hasRoute;
-      },
+        },
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiModelRoutingReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      routing: { found: routingRefs.length > 0, refs: routingRefs },
-      evals: { found: evalRefs.length > 0, refs: evalRefs },
+      routing: routingRefs,
+      evals: evalRefs,
       aiSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
@@ -403,7 +419,10 @@ export const aiModelRoutingCollector: Collector = {
     ];
 
     for (const r of [
-      ...new Set([...routingRefs.slice(0, 4), ...evalRefs.slice(0, 2)]),
+      ...new Set([
+        ...routingRefs.refs.slice(0, 4),
+        ...evalRefs.refs.slice(0, 2),
+      ]),
     ]) {
       nodes.push({
         id: `${PLUGIN_ID}:ref:${r}`,

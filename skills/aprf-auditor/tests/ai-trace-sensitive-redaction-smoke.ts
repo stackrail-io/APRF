@@ -121,9 +121,9 @@ async function main() {
     }
 
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
+    mkdirSync(join(t4, "policies"), { recursive: true });
     writeFileSync(
-      join(t4, "docs", "trace-acl.md"),
+      join(t4, "policies", "trace-acl.md"),
       "Trace ACL deny unauthorized access to span attributes with jwt\n",
     );
     const out4 = join(root, "o4");
