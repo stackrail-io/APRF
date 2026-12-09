@@ -352,7 +352,11 @@ export const aiRiskAcceptanceCollector: Collector = {
       collectRefs(
         ctx.targetPath,
         maxFiles,
-        (path, text) => PATH_RE.test(path) || PATH_RE.test(text),
+        (path, text) =>
+          PATH_RE.test(path) ||
+          PATH_RE.test(text) ||
+          GAP_RE.test(path) ||
+          GAP_RE.test(text),
         5,
         isSkippedScanRelPath,
       ).length > 0;

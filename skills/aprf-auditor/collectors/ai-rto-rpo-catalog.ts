@@ -354,31 +354,45 @@ export const aiRtoRpoCatalogCollector: Collector = {
       continuityMatch,
       10,
     );
-    const rto = collectRefs(
+    const rtoMatch = (path: string, text: string) =>
+      (RTO_RE.test(path) || RTO_RE.test(text)) &&
+      (CONTINUITY_DOC_RE.test(path + text) ||
+        BUSINESS_CRITICAL_AI_RE.test(path + text) ||
+        /rpo|ai|continuity|dr|service/i.test(path + text));
+    const rtoScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (RTO_RE.test(path) || RTO_RE.test(text)) &&
-        (CONTINUITY_DOC_RE.test(path + text) ||
-          BUSINESS_CRITICAL_AI_RE.test(path + text) ||
-          /rpo|ai|continuity|dr|service/i.test(path + text)),
+      rtoMatch,
       8,
+      isSkippedScanRelPath,
     );
-    const rpo = collectRefs(
+    const rto = collectRefs(ctx.targetPath, maxFiles, rtoMatch, 8);
+    const rpoMatch = (path: string, text: string) =>
+      (RPO_RE.test(path) || RPO_RE.test(text)) &&
+      (CONTINUITY_DOC_RE.test(path + text) ||
+        BUSINESS_CRITICAL_AI_RE.test(path + text) ||
+        /rto|ai|continuity|dr|service/i.test(path + text));
+    const rpoScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (RPO_RE.test(path) || RPO_RE.test(text)) &&
-        (CONTINUITY_DOC_RE.test(path + text) ||
-          BUSINESS_CRITICAL_AI_RE.test(path + text) ||
-          /rto|ai|continuity|dr|service/i.test(path + text)),
+      rpoMatch,
       8,
+      isSkippedScanRelPath,
+    );
+    const rpo = collectRefs(ctx.targetPath, maxFiles, rpoMatch, 8);
+    const restoreMatch = (path: string, text: string) =>
+      RESTORE_FAILOVER_RE.test(path) || RESTORE_FAILOVER_RE.test(text);
+    const restoreScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      restoreMatch,
+      8,
+      isSkippedScanRelPath,
     );
     const restoreFailover = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        RESTORE_FAILOVER_RE.test(path) || RESTORE_FAILOVER_RE.test(text),
+      restoreMatch,
       8,
     );
     const businessCriticalMatch = (path: string, text: string) =>
@@ -402,10 +416,10 @@ export const aiRtoRpoCatalogCollector: Collector = {
     const report = buildAiRtoRpoCatalogReport({
       assessedAt: ctx.assessedAt.toISOString(),
       continuityDoc: { found: continuityScope.length > 0, refs: continuityDoc },
-      rto: { found: rto.length > 0, refs: rto },
-      rpo: { found: rpo.length > 0, refs: rpo },
+      rto: { found: rtoScope.length > 0, refs: rto },
+      rpo: { found: rpoScope.length > 0, refs: rpo },
       restoreFailover: {
-        found: restoreFailover.length > 0,
+        found: restoreScope.length > 0,
         refs: restoreFailover,
       },
       businessCriticalAi: {

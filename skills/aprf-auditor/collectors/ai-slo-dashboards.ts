@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -296,29 +297,37 @@ export const aiSloDashboardsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const slo = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const slo = scoped(
       (path, text) => SLO_RE.test(path) || SLO_RE.test(text),
       10,
     );
-    const dimensions = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const dimensions = scoped(
       (path, text) =>
         LATENCY_ERROR_QUALITY_RE.test(path) ||
         LATENCY_ERROR_QUALITY_RE.test(text),
       8,
     );
-    const burnAlert = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const burnAlert = scoped(
       (path, text) => BURN_ALERT_RE.test(path) || BURN_ALERT_RE.test(text),
       8,
     );
-    const dashboard = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const dashboard = scoped(
       (path, text) =>
         (DASHBOARD_RE.test(path) || DASHBOARD_RE.test(text)) &&
         (SLO_RE.test(path + text) || /slo|burn|ai|llm/i.test(path + text)),
@@ -328,10 +337,10 @@ export const aiSloDashboardsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiSloDashboardsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      slo: { found: slo.length > 0, refs: slo },
-      dimensions: { found: dimensions.length > 0, refs: dimensions },
-      burnAlert: { found: burnAlert.length > 0, refs: burnAlert },
-      dashboard: { found: dashboard.length > 0, refs: dashboard },
+      slo: slo,
+      dimensions: dimensions,
+      burnAlert: burnAlert,
+      dashboard: dashboard,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

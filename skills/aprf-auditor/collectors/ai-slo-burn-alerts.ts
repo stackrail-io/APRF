@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -281,31 +282,39 @@ export const aiSloBurnAlertsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const burnAlert = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const burnAlert = scoped(
       (path, text) => BURN_ALERT_RE.test(path) || BURN_ALERT_RE.test(text),
       10,
     );
-    const journeySlo = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const journeySlo = scoped(
       (path, text) => JOURNEY_SLO_RE.test(path) || JOURNEY_SLO_RE.test(text),
       8,
     );
-    const notify = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const notify = scoped(
       (path, text) =>
         (NOTIFY_RE.test(path) || NOTIFY_RE.test(text)) &&
         (BURN_ALERT_RE.test(path + text) ||
-          JOURNEY_SLO_RE.test(path + text) ||
-          /slo|burn|alert/i.test(path + text)),
+        JOURNEY_SLO_RE.test(path + text) ||
+        /slo|burn|alert/i.test(path + text)),
       8,
     );
-    const alertTest = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const alertTest = scoped(
       (path, text) => ALERT_TEST_RE.test(path) || ALERT_TEST_RE.test(text),
       6,
     );
@@ -313,10 +322,10 @@ export const aiSloBurnAlertsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiSloBurnAlertsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      burnAlert: { found: burnAlert.length > 0, refs: burnAlert },
-      journeySlo: { found: journeySlo.length > 0, refs: journeySlo },
-      notify: { found: notify.length > 0, refs: notify },
-      alertTest: { found: alertTest.length > 0, refs: alertTest },
+      burnAlert: burnAlert,
+      journeySlo: journeySlo,
+      notify: notify,
+      alertTest: alertTest,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

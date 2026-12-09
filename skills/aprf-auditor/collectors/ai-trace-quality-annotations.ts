@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -293,21 +294,31 @@ export const aiTraceQualityAnnotationsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const annotation = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const annotation = scoped(
       (path, text) => ANNOTATION_RE.test(path) || ANNOTATION_RE.test(text),
       10,
     );
-    const schemaTool = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const schemaTool = scoped(
       (path, text) => SCHEMA_TOOL_RE.test(path) || SCHEMA_TOOL_RE.test(text),
       8,
     );
-    const evalLoop = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const evalLoop = scoped(
       (path, text) =>
         (EVAL_LOOP_RE.test(path) || EVAL_LOOP_RE.test(text)) &&
         (ANNOTATION_RE.test(path + text) || /annotat|label/i.test(path + text)),
@@ -317,9 +328,9 @@ export const aiTraceQualityAnnotationsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiTraceQualityAnnotationsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      annotation: { found: annotation.length > 0, refs: annotation },
-      schemaTool: { found: schemaTool.length > 0, refs: schemaTool },
-      evalLoop: { found: evalLoop.length > 0, refs: evalLoop },
+      annotation: annotation,
+      schemaTool: schemaTool,
+      evalLoop: evalLoop,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

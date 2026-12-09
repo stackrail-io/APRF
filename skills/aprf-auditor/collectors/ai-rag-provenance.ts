@@ -311,32 +311,43 @@ export const aiRagProvenanceCollector: Collector = {
       isSkippedScanRelPath,
     );
     const ragRefs = collectRefs(ctx.targetPath, maxFiles, ragMatch, 10);
+    const citationMatch = (path: string, text: string) => {
+      if (!CITATION_RE.test(path) && !CITATION_RE.test(text)) return false;
+      return RAG_RE.test(path) || RAG_RE.test(text) || CITATION_RE.test(path);
+    };
+    const citationScopeRefs = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      citationMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const citationRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => {
-        if (!CITATION_RE.test(path) && !CITATION_RE.test(text)) return false;
-        return RAG_RE.test(path) || RAG_RE.test(text) || CITATION_RE.test(path);
-      },
+      citationMatch,
       10,
     );
-    const evalRefs = collectRefs(
+    const evalMatch = (path: string, text: string) =>
+      EVAL_RE.test(path) ||
+      (/(eval|promptfoo|test|metric)/i.test(path) &&
+        (EVAL_RE.test(text) ||
+          (CITATION_RE.test(text) && RAG_RE.test(text))));
+    const evalScopeRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        EVAL_RE.test(path) ||
-        (/(eval|promptfoo|test|metric)/i.test(path) &&
-          (EVAL_RE.test(text) ||
-            (CITATION_RE.test(text) && RAG_RE.test(text)))),
+      evalMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const evalRefs = collectRefs(ctx.targetPath, maxFiles, evalMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildAiRagProvenanceReport({
       assessedAt: ctx.assessedAt.toISOString(),
       rag: { found: ragScopeRefs.length > 0, refs: ragRefs },
-      citation: { found: citationRefs.length > 0, refs: citationRefs },
-      eval: { found: evalRefs.length > 0, refs: evalRefs },
+      citation: { found: citationScopeRefs.length > 0, refs: citationRefs },
+      eval: { found: evalScopeRefs.length > 0, refs: evalRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

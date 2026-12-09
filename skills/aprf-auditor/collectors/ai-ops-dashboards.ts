@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -329,36 +330,42 @@ export const aiOpsDashboardsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const dashboard = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const dashboard = scoped(
       (path, text) => DASHBOARD_RE.test(path) || DASHBOARD_RE.test(text),
       10,
     );
-    const latencyErrorThroughput = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const latencyErrorThroughput = scoped(
       (path, text) =>
         LATENCY_ERROR_THROUGHPUT_RE.test(path) ||
         LATENCY_ERROR_THROUGHPUT_RE.test(text),
       8,
     );
-    const resource = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const resource = scoped(
       (path, text) => RESOURCE_RE.test(path) || RESOURCE_RE.test(text),
       6,
     );
-    const quality = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const quality = scoped(
       (path, text) =>
         QUALITY_PANEL_RE.test(path) || QUALITY_PANEL_RE.test(text),
       6,
     );
-    const nearRealtime = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const nearRealtime = scoped(
       (path, text) =>
         (NEAR_REALTIME_RE.test(path) || NEAR_REALTIME_RE.test(text)) &&
         (DASHBOARD_RE.test(path + text) || /dashboard|panel|grafana/i.test(path + text)),
@@ -368,14 +375,11 @@ export const aiOpsDashboardsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiOpsDashboardsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      dashboard: { found: dashboard.length > 0, refs: dashboard },
-      latencyErrorThroughput: {
-        found: latencyErrorThroughput.length > 0,
-        refs: latencyErrorThroughput,
-      },
-      resource: { found: resource.length > 0, refs: resource },
-      quality: { found: quality.length > 0, refs: quality },
-      nearRealtime: { found: nearRealtime.length > 0, refs: nearRealtime },
+      dashboard: dashboard,
+      latencyErrorThroughput: latencyErrorThroughput,
+      resource: resource,
+      quality: quality,
+      nearRealtime: nearRealtime,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

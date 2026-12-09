@@ -18,6 +18,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -323,31 +324,39 @@ export const aiTraceSensitiveRedactionCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const redaction = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const redaction = scoped(
       (path, text) =>
         TRACE_REDACTION_RE.test(path) || TRACE_REDACTION_RE.test(text),
       10,
     );
-    const sensitiveClass = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const sensitiveClass = scoped(
       (path, text) =>
         (SENSITIVE_CLASS_RE.test(path) || SENSITIVE_CLASS_RE.test(text)) &&
         (/trace|otel|span|attribute/i.test(path + text) ||
-          TRACE_REDACTION_RE.test(path + text)),
+        TRACE_REDACTION_RE.test(path + text)),
       8,
     );
-    const syntheticTest = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const syntheticTest = scoped(
       (path, text) => SYNTHETIC_TEST_RE.test(path) || SYNTHETIC_TEST_RE.test(text),
       8,
     );
-    const acl = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const acl = scoped(
       (path, text) => ACL_RE.test(path) || ACL_RE.test(text),
       6,
     );
@@ -355,13 +364,10 @@ export const aiTraceSensitiveRedactionCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiTraceSensitiveRedactionReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      redaction: { found: redaction.length > 0, refs: redaction },
-      sensitiveClass: {
-        found: sensitiveClass.length > 0,
-        refs: sensitiveClass,
-      },
-      syntheticTest: { found: syntheticTest.length > 0, refs: syntheticTest },
-      acl: { found: acl.length > 0, refs: acl },
+      redaction: redaction,
+      sensitiveClass: sensitiveClass,
+      syntheticTest: syntheticTest,
+      acl: acl,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

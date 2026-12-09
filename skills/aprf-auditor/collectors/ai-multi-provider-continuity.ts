@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -282,41 +283,48 @@ export const aiMultiProviderContinuityCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const multiProviderRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const multiProviderRefs = scoped(
       (path, text) =>
         MULTI_PROVIDER_RE.test(path) || MULTI_PROVIDER_RE.test(text),
       10,
     );
-    const contractRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const contractRefs = scoped(
       (path, text) =>
         (CONTRACT_RE.test(path) || CONTRACT_RE.test(text)) &&
         (MULTI_PROVIDER_RE.test(path + text) ||
-          /provider|vendor|openai|anthropic|bedrock/i.test(path + text)),
+        /provider|vendor|openai|anthropic|bedrock/i.test(path + text)),
       8,
     );
-    const failoverRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const failoverRefs = scoped(
       (path, text) =>
         FAILOVER_TEST_RE.test(path) ||
         (/(test|spec|e2e|drill|report)/i.test(path) &&
-          FAILOVER_TEST_RE.test(text)),
+        FAILOVER_TEST_RE.test(text)),
       8,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiMultiProviderContinuityReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      multiProvider: {
-        found: multiProviderRefs.length > 0,
-        refs: multiProviderRefs,
-      },
-      contract: { found: contractRefs.length > 0, refs: contractRefs },
-      failoverTest: { found: failoverRefs.length > 0, refs: failoverRefs },
+      multiProvider: multiProviderRefs,
+      contract: contractRefs,
+      failoverTest: failoverRefs,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

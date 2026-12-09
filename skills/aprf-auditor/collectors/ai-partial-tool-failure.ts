@@ -344,42 +344,54 @@ export const aiPartialToolFailureCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const toolAgentSignals = detectToolAgentSignals(
       ctx.targetPath,
       maxFiles,
     );
 
-    const handlingRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const handlingRefs = scoped(
       (path, text) => {
         if (!PARTIAL_FAIL_RE.test(path) && !PARTIAL_FAIL_RE.test(text)) {
-          return false;
+        return false;
         }
         return (
-          TOOL_AGENT_RE.test(path) ||
-          TOOL_AGENT_RE.test(text) ||
-          PARTIAL_FAIL_RE.test(path)
-        );
-      },
+        TOOL_AGENT_RE.test(path) ||
+        TOOL_AGENT_RE.test(text) ||
+        PARTIAL_FAIL_RE.test(path)
+      );
+        },
       10,
     );
-    const testRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const testRefs = scoped(
       (path, text) =>
         TEST_EVIDENCE_RE.test(path) ||
         (/(test|spec|e2e|fixture|chaos|simulat|replay|contract)/i.test(path) &&
-          (TEST_EVIDENCE_RE.test(text) ||
-            (PARTIAL_FAIL_RE.test(text) && TOOL_AGENT_RE.test(text)))),
+        (TEST_EVIDENCE_RE.test(text) ||
+        (PARTIAL_FAIL_RE.test(text) && TOOL_AGENT_RE.test(text)))),
       8,
     );
 
     const imported = loadImported(ctx);
     const report = buildAiPartialToolFailureReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      handling: { found: handlingRefs.length > 0, refs: handlingRefs },
-      testEvidence: { found: testRefs.length > 0, refs: testRefs },
+      handling: handlingRefs,
+      testEvidence: testRefs,
       toolAgentSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

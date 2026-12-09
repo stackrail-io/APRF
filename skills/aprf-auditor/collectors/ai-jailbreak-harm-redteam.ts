@@ -19,6 +19,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -340,27 +341,35 @@ export const aiJailbreakHarmRedteamCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const jailbreakRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
+
+    const jailbreakRefs = scoped(
       (path, text) => JAILBREAK_RE.test(path) || JAILBREAK_RE.test(text),
       10,
     );
-    const suiteRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const suiteRefs = scoped(
       (path, text) => SUITE_RE.test(path) || SUITE_RE.test(text),
       10,
     );
-    const thresholdRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const thresholdRefs = scoped(
       (path, text) => THRESHOLD_RE.test(path) || THRESHOLD_RE.test(text),
       8,
     );
-    const backlogRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const backlogRefs = scoped(
       (path, text) => BACKLOG_RE.test(path) || BACKLOG_RE.test(text),
       8,
     );
@@ -368,10 +377,10 @@ export const aiJailbreakHarmRedteamCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildAiJailbreakHarmRedteamReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      jailbreak: { found: jailbreakRefs.length > 0, refs: jailbreakRefs },
-      suite: { found: suiteRefs.length > 0, refs: suiteRefs },
-      thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
-      backlog: { found: backlogRefs.length > 0, refs: backlogRefs },
+      jailbreak: jailbreakRefs,
+      suite: suiteRefs,
+      thresholds: thresholdRefs,
+      backlog: backlogRefs,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

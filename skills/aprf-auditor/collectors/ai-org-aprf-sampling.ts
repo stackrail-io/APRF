@@ -12,6 +12,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -264,21 +265,35 @@ export const aiOrgAprfSamplingCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+
+    const scoped = (
+      match: (path: string, text: string) => boolean,
+      limit = 16,
+    ) => {
+      const scopeRefs = collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        match,
+        limit,
+        isSkippedScanRelPath,
+      );
+      const refs = collectRefs(ctx.targetPath, maxFiles, match, limit);
+      return { found: scopeRefs.length > 0, refs };
+    };
+
     const contextSignals =
       collectRefs(
         ctx.targetPath,
         maxFiles,
         (p, t) => PATH_RE.test(p) || PATH_RE.test(t),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
-    const samplingRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const samplingRefs = scoped(
       (p, t) => SAMPLE_RE.test(p) || SAMPLE_RE.test(t),
+      16,
     );
-    const findingsRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
+    const findingsRefs = scoped(
       (p, t) =>
         (FINDINGS_RE.test(p) || FINDINGS_RE.test(t)) &&
         (SAMPLE_RE.test(t) || PATH_RE.test(p)),
@@ -288,8 +303,8 @@ export const aiOrgAprfSamplingCollector: Collector = {
     const report = buildAiOrgAprfSamplingReport({
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
-        sampling: { found: samplingRefs.length > 0, refs: samplingRefs },
-        findings: { found: findingsRefs.length > 0, refs: findingsRefs },
+        sampling: samplingRefs,
+        findings: findingsRefs,
       },
       contextSignals,
       imported,
