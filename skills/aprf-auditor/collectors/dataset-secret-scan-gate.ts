@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -396,11 +397,19 @@ export const datasetSecretScanGateCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const corpusMatch = (path: string, text: string) =>
+      CORPUS_PUBLISH_RE.test(path) || CORPUS_PUBLISH_RE.test(text);
+    const corpusScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      corpusMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const corpusRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        CORPUS_PUBLISH_RE.test(path) || CORPUS_PUBLISH_RE.test(text),
+      corpusMatch,
       10,
     );
     const gateRefs = collectRefs(
@@ -426,7 +435,7 @@ export const datasetSecretScanGateCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildDatasetSecretScanGateReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      corpusPublish: { found: corpusRefs.length > 0, refs: corpusRefs },
+      corpusPublish: { found: corpusScope.length > 0, refs: corpusRefs },
       scanGate: { found: gateRefs.length > 0, refs: gateRefs },
       blocking: { found: blockRefs.length > 0, refs: blockRefs },
       scanReport: { found: reportRefs.length > 0, refs: reportRefs },

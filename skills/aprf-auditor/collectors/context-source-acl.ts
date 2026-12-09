@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -123,6 +124,7 @@ function detectRetrievalSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

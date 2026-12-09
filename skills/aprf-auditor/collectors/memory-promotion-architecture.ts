@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -360,6 +361,7 @@ export const memoryPromotionArchitectureCollector: Collector = {
         maxFiles,
         (path, text) => MEMORY_PATH_RE.test(path) || MEMORY_PATH_RE.test(text),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const inMem = (path: string, text: string) =>

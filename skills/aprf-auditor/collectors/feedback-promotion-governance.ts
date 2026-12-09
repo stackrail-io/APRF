@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -119,6 +120,7 @@ function detectPromotionSignals(targetPath: string, maxFiles: number): boolean {
         PROMOTE_RE.test(text) ||
         /\b(durableMemory|promoteFeedback|memoryPromotion)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -127,6 +128,7 @@ function detectCorpusSignals(targetPath: string, maxFiles: number): boolean {
         FRESHNESS_RE.test(text) ||
         /\b(corpus|vector[\s_-]*index|rag)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

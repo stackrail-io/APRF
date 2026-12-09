@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -142,6 +143,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

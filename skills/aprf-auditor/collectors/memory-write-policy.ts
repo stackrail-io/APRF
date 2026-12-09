@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -316,6 +317,7 @@ export const memoryWritePolicyCollector: Collector = {
           MEMORY_PATH_RE.test(text) ||
           /\b(durable[\s_-]*memory|long[\s_-]*term[\s_-]*memory)\b/i.test(text),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const inMem = (path: string, text: string) =>

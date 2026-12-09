@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -131,6 +132,7 @@ function detectContextSignals(targetPath: string, maxFiles: number): boolean {
         CTX_PATH_RE.test(path) ||
         /\b(context[\s_-]*assembl|build[\s_-]*messages|prompt|rag)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

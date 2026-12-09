@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -134,6 +135,7 @@ function detectPlatformSignals(targetPath: string, maxFiles: number): boolean {
         TTSP_RE.test(text) ||
         BYPASS_RE.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

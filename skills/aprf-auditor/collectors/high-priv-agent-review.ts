@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -354,10 +355,19 @@ export const highPrivAgentReviewCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+    const inventoryMatch = (p: string, t: string) =>
+      HIGH_PRIV_AGENT_RE.test(p) || HIGH_PRIV_AGENT_RE.test(t);
+    const inventoryScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      inventoryMatch,
+      16,
+      isSkippedScanRelPath,
+    );
     const inventoryRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (p, t) => HIGH_PRIV_AGENT_RE.test(p) || HIGH_PRIV_AGENT_RE.test(t),
+      inventoryMatch,
     );
     const reviewRefs = collectRefs(
       ctx.targetPath,
@@ -374,7 +384,7 @@ export const highPrivAgentReviewCollector: Collector = {
     const report = buildHighPrivAgentReviewReport({
       assessedAt: ctx.assessedAt.toISOString(),
       highPrivInventory: {
-        found: inventoryRefs.length > 0,
+        found: inventoryScope.length > 0,
         refs: inventoryRefs,
       },
       accessReview: { found: reviewRefs.length > 0, refs: reviewRefs },

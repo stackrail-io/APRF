@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -121,6 +122,7 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
         MODEL_PATH_RE.test(path) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

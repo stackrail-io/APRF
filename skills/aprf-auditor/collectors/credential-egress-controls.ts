@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -432,13 +433,16 @@ export const credentialEgressControlsCollector: Collector = {
       (path, text) => EGRESS_POLICY_RE.test(path) || EGRESS_POLICY_RE.test(text),
       10,
     );
-    const credRefs = collectRefs(
+    const credMatch = (path: string, text: string) =>
+      CREDENTIAL_RUNTIME_RE.test(path) || CREDENTIAL_RUNTIME_RE.test(text);
+    const credScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        CREDENTIAL_RUNTIME_RE.test(path) || CREDENTIAL_RUNTIME_RE.test(text),
+      credMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const credRefs = collectRefs(ctx.targetPath, maxFiles, credMatch, 10);
     const destRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -457,7 +461,7 @@ export const credentialEgressControlsCollector: Collector = {
       buildCredentialEgressControlsReport({
         assessedAt: ctx.assessedAt.toISOString(),
         egressPolicy: { found: egressRefs.length > 0, refs: egressRefs },
-        credentialRuntime: { found: credRefs.length > 0, refs: credRefs },
+        credentialRuntime: { found: credScope.length > 0, refs: credRefs },
         documentedDestinations: { found: destRefs.length > 0, refs: destRefs },
         denyLogs: { found: denyRefs.length > 0, refs: denyRefs },
         imported,

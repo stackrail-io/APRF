@@ -167,17 +167,19 @@ function detectCiGate(targetPath: string, maxFiles: number) {
       maxFiles: 100,
       extensions: [".yml", ".yaml"],
     })) {
+      const r = rel(targetPath, f);
+      if (isSkippedControlEvidenceRelPath(r)) continue;
       const text = readText(f) || "";
       if (
         CI_GATE_RE.test(text) &&
         INJECTION_RE.test(text + basename(f))
       ) {
-        refs.push(rel(targetPath, f));
+        refs.push(r);
       } else if (
         /promptfoo|redteam/i.test(text) &&
         /fail|gate|threshold|assert/i.test(text)
       ) {
-        refs.push(rel(targetPath, f));
+        refs.push(r);
       }
     }
   }

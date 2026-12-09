@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -338,6 +339,7 @@ export const modelPayloadRedactionCollector: Collector = {
             text,
           ),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const inCtx = (path: string, text: string) =>

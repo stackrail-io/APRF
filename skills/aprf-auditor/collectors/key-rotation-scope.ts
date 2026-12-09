@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -253,7 +254,8 @@ export function buildKeyRotationScopeReport(opts: {
   );
   const keysPresent =
     opts.imported.productionProviderOrCloudKeysPresent === true;
-  const inventoryPresent = opts.keyInventory.found || keysPresent;
+  const inventoryPresent =
+    opts.keyInventory.refs.length > 0 || keysPresent;
 
   const clientOk =
     opts.imported.privilegedProviderOrCloudKeysInClientApps === 0;
@@ -404,12 +406,16 @@ export const keyRotationScopeCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const invRefs = collectRefs(
+    const invMatch = (path: string, text: string) =>
+      KEY_INVENTORY_RE.test(path) || KEY_INVENTORY_RE.test(text);
+    const invScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => KEY_INVENTORY_RE.test(path) || KEY_INVENTORY_RE.test(text),
+      invMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const invRefs = collectRefs(ctx.targetPath, maxFiles, invMatch, 10);
     const rotRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -422,20 +428,24 @@ export const keyRotationScopeCollector: Collector = {
       (path, text) => SCOPE_RE.test(path) || SCOPE_RE.test(text),
       10,
     );
-    const clientRefs = collectRefs(
+    const clientMatch = (path: string, text: string) =>
+      CLIENT_KEY_RE.test(path) || CLIENT_KEY_RE.test(text);
+    const clientScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => CLIENT_KEY_RE.test(path) || CLIENT_KEY_RE.test(text),
+      clientMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const clientRefs = collectRefs(ctx.targetPath, maxFiles, clientMatch, 10);
 
     const imported = loadImported(ctx);
     const report = buildKeyRotationScopeReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      keyInventory: { found: invRefs.length > 0, refs: invRefs },
+      keyInventory: { found: invScope.length > 0, refs: invRefs },
       rotationPolicy: { found: rotRefs.length > 0, refs: rotRefs },
       leastPrivilegeScope: { found: scopeRefs.length > 0, refs: scopeRefs },
-      clientKeyRisk: { found: clientRefs.length > 0, refs: clientRefs },
+      clientKeyRisk: { found: clientScope.length > 0, refs: clientRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

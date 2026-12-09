@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -132,6 +133,7 @@ function detectDatasetSignals(targetPath: string, maxFiles: number): boolean {
         CARD_RE.test(text) ||
         /\b(fine[\s_-]*tun|eval[\s_-]*set|dataset)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

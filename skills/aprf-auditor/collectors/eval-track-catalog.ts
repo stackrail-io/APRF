@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -126,6 +127,7 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
         EVAL_PATH_RE.test(path) ||
         /\b(promptfoo|redteam|eval[\s_-]*suite|npx promptfoo)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

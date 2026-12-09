@@ -16,6 +16,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -395,6 +396,7 @@ export const memoryIsolationCollector: Collector = {
         maxFiles,
         (path, text) => MEMORY_PATH_RE.test(path) || MEMORY_PATH_RE.test(text),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const isolationRefs = collectRefs(

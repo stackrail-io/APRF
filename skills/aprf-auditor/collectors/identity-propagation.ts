@@ -18,6 +18,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -434,10 +435,19 @@ export const identityPropagationCollector: Collector = {
       (path, text) => DESIGN_RE.test(path) || DESIGN_RE.test(text),
       10,
     );
+    const toolChainMatch = (path: string, text: string) =>
+      TOOL_CHAIN_RE.test(path) || TOOL_CHAIN_RE.test(text);
+    const toolChainScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      toolChainMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const toolChainRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TOOL_CHAIN_RE.test(path) || TOOL_CHAIN_RE.test(text),
+      toolChainMatch,
       10,
     );
     const traceRefs = collectRefs(
@@ -457,7 +467,7 @@ export const identityPropagationCollector: Collector = {
     const report = buildIdentityPropagationReport({
       assessedAt: ctx.assessedAt.toISOString(),
       design: { found: designRefs.length > 0, refs: designRefs },
-      toolChain: { found: toolChainRefs.length > 0, refs: toolChainRefs },
+      toolChain: { found: toolChainScope.length > 0, refs: toolChainRefs },
       traces: { found: traceRefs.length > 0, refs: traceRefs },
       sample: { found: sampleRefs.length > 0, refs: sampleRefs },
       imported,

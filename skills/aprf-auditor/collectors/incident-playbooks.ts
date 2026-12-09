@@ -9,7 +9,7 @@
 import { writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
 import {
-  missingCoreSurfaceStatus,
+  missingCoreSurfaceStatusForWalk,
   type Collector,
   type CollectorContext,
   type CollectorResult,
@@ -18,12 +18,14 @@ import {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
   rel,
   walkFiles,
   walkCap,
+  walkTruncatedSinceCap,
 } from "./lib/fs.ts";
 import {
   asBool,
@@ -138,15 +140,19 @@ function scenarioRefs(
   targetPath: string,
   maxFiles: number,
   scenarioRe: RegExp,
-): string[] {
-  return collectRefs(
+): { found: boolean; refs: string[] } {
+  const match = (path: string, text: string) =>
+    (PLAYBOOK_RE.test(path) || PLAYBOOK_RE.test(text)) &&
+    (scenarioRe.test(path) || scenarioRe.test(text));
+  const scope = collectRefs(
     targetPath,
     maxFiles,
-    (path, text) =>
-      (PLAYBOOK_RE.test(path) || PLAYBOOK_RE.test(text)) &&
-      (scenarioRe.test(path) || scenarioRe.test(text)),
+    match,
     8,
+    isSkippedScanRelPath,
   );
+  const refs = collectRefs(targetPath, maxFiles, match, 8);
+  return { found: scope.length > 0, refs };
 }
 
 function loadImported(
@@ -244,6 +250,7 @@ export function buildIncidentPlaybooksReport(opts: {
   ownerOrReview: { found: boolean; refs: string[] };
   imported: IncidentPlaybooksReport["importedResults"];
   systemType?: string;
+  walkTruncated?: boolean;
 }): IncidentPlaybooksReport {
   const notes: string[] = [];
   const scenarioCoverageCount = [
@@ -254,11 +261,17 @@ export function buildIncidentPlaybooksReport(opts: {
   ].filter(Boolean).length;
   const playbookSignalsPresent =
     scenarioCoverageCount > 0 || opts.ownerOrReview.found;
-  const emptyHint = missingCoreSurfaceStatus(opts.systemType);
-  const emptyLabel =
-    emptyHint === "not_applicable" ? "NOT_APPLICABLE" : "NOT_DEMONSTRATED";
-
-  if (!playbookSignalsPresent && !opts.imported.found) {
+  const emptyHint =
+    !playbookSignalsPresent && !opts.imported.found
+      ? missingCoreSurfaceStatusForWalk(
+          Boolean(opts.walkTruncated),
+          notes,
+          opts.systemType,
+        )
+      : null;
+  if (emptyHint) {
+    const emptyLabel =
+      emptyHint === "not_applicable" ? "NOT_APPLICABLE" : "NOT_DEMONSTRATED";
     notes.push(
       `No AI incident-playbook signals — INC-M1 is ${emptyLabel} until playbook evidence or a measured import pack is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
     );
@@ -320,12 +333,9 @@ export function buildIncidentPlaybooksReport(opts: {
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
-  if (!playbookSignalsPresent && !opts.imported.found) {
+  if (emptyHint) {
     statusHint = emptyHint;
     incM1Satisfied = null;
-    notes.push(
-      `No incident-playbook signals — INC-M1 remains ${emptyLabel} until playbook evidence or a measured import pack is present. NOT_APPLICABLE is for --system-type ai-framework or non-ai-platform.`,
-    );
   } else if (explicitFail) {
     statusHint = "fail";
     incM1Satisfied = false;
@@ -367,7 +377,7 @@ export function buildIncidentPlaybooksReport(opts: {
       );
     }
   } else {
-    statusHint = emptyHint;
+    statusHint = emptyHint ?? "not_demonstrated";
     incM1Satisfied = null;
   }
 
@@ -408,31 +418,37 @@ export const incidentPlaybooksCollector: Collector = {
       maxFiles,
       PROVIDER_OUTAGE_RE,
     );
+    const ownerMatch = (path: string, text: string) =>
+      (PLAYBOOK_RE.test(path) || PLAYBOOK_RE.test(text)) &&
+      (OWNER_RE.test(text) || REVIEW_RE.test(text));
+    const ownerScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      ownerMatch,
+      8,
+      isSkippedScanRelPath,
+    );
     const ownerOrReview = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PLAYBOOK_RE.test(path) || PLAYBOOK_RE.test(text)) &&
-        (OWNER_RE.test(text) || REVIEW_RE.test(text)),
+      ownerMatch,
       8,
     );
 
     const imported = loadImported(ctx);
     const report = buildIncidentPlaybooksReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      abuse: { found: abuse.length > 0, refs: abuse },
-      leakage: { found: leakage.length > 0, refs: leakage },
-      badActions: { found: badActions.length > 0, refs: badActions },
-      providerOutage: {
-        found: providerOutage.length > 0,
-        refs: providerOutage,
-      },
+      abuse,
+      leakage,
+      badActions,
+      providerOutage,
       ownerOrReview: {
-        found: ownerOrReview.length > 0,
+        found: ownerScope.length > 0,
         refs: ownerOrReview,
       },
       imported,
       systemType: ctx.systemType,
+      walkTruncated: walkTruncatedSinceCap(),
     });
 
     ensureDir(importDir(ctx));

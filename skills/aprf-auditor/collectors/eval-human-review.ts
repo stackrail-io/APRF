@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -124,6 +125,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
         AI_PATH_RE.test(path) ||
         /\b(promptfoo|openai|anthropic|llm|eval[\s_-]*suite)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }

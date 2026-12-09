@@ -15,6 +15,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -121,6 +122,7 @@ function detectModelPayloadSignals(targetPath: string, maxFiles: number): boolea
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
