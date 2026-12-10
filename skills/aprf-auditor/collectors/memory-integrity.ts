@@ -310,28 +310,24 @@ export const memoryIntegrityCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
-    const memorySignals =
-      collectRefs(
-        ctx.targetPath,
-        maxFiles,
-        (path, text) =>
-          MEMORY_PATH_RE.test(path) ||
-          MEMORY_PATH_RE.test(text) ||
-          INVENTORY_RE.test(path) ||
-          INVENTORY_RE.test(text) ||
-          INTEGRITY_RE.test(path) ||
-          INTEGRITY_RE.test(text) ||
-          VERIFY_RE.test(path) ||
-          VERIFY_RE.test(text),
-        5,
-        isSkippedScanRelPath,
-      ).length > 0;
-
     const inMem = (path: string, text: string) =>
       MEMORY_PATH_RE.test(path) ||
       MEMORY_PATH_RE.test(text) ||
       INVENTORY_RE.test(text) ||
       INTEGRITY_RE.test(text);
+    const memorySignals =
+      collectRefs(
+        ctx.targetPath,
+        maxFiles,
+        (path, text) =>
+          inMem(path, text) ||
+          INVENTORY_RE.test(path) ||
+          INTEGRITY_RE.test(path) ||
+          ((VERIFY_RE.test(path) || VERIFY_RE.test(text)) &&
+            inMem(path, text)),
+        5,
+        isSkippedScanRelPath,
+      ).length > 0;
 
     const inventoryRefs = collectRefs(
       ctx.targetPath,

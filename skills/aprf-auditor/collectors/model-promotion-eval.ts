@@ -113,6 +113,15 @@ function collectRefs(
   return [...new Set(refs)];
 }
 
+function isBlockGateSignal(path: string, text: string): boolean {
+  return (
+    (PROMOTION_RE.test(path) ||
+      PROMOTION_RE.test(text) ||
+      BLOCK_RE.test(path)) &&
+    (BLOCK_RE.test(text) || BLOCK_RE.test(path))
+  );
+}
+
 function detectModelSignals(targetPath: string, maxFiles: number): boolean {
   return (
     collectRefs(
@@ -124,8 +133,7 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
         PROMOTION_RE.test(text) ||
         EVAL_ARTIFACT_RE.test(path) ||
         EVAL_ARTIFACT_RE.test(text) ||
-        BLOCK_RE.test(path) ||
-        BLOCK_RE.test(text) ||
+        isBlockGateSignal(path, text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -341,22 +349,17 @@ export const modelPromotionEvalCollector: Collector = {
         EVAL_ARTIFACT_RE.test(path) || EVAL_ARTIFACT_RE.test(text),
       12,
     );
-    const blockGateMatch = (path: string, text: string) =>
-      (PROMOTION_RE.test(path) ||
-        PROMOTION_RE.test(text) ||
-        BLOCK_RE.test(path)) &&
-      (BLOCK_RE.test(text) || BLOCK_RE.test(path));
     const blockGateScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      blockGateMatch,
+      isBlockGateSignal,
       12,
       isSkippedScanRelPath,
     );
     const blockGateRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      blockGateMatch,
+      isBlockGateSignal,
       12,
     );
 
