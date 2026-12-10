@@ -137,6 +137,8 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
         PIN_RE.test(text) ||
         FLOATING_RE.test(path) ||
         FLOATING_RE.test(text) ||
+        LINT_CI_RE.test(path) ||
+        LINT_CI_RE.test(text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -372,19 +374,23 @@ export const modelPinConfigCollector: Collector = {
       floatingMatch,
       12,
     );
-    const lintCiRefs = collectRefs(
+    const lintCiMatch = (path: string, text: string) =>
+      LINT_CI_RE.test(path) || LINT_CI_RE.test(text);
+    const lintCiScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => LINT_CI_RE.test(path) || LINT_CI_RE.test(text),
+      lintCiMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const lintCiRefs = collectRefs(ctx.targetPath, maxFiles, lintCiMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildModelPinConfigReport({
       assessedAt: ctx.assessedAt.toISOString(),
       pins: { found: pinRefs.length > 0, refs: pinRefs },
       floating: { found: floatingScope.length > 0, refs: floatingRefs },
-      lintCi: { found: lintCiRefs.length > 0, refs: lintCiRefs },
+      lintCi: { found: lintCiScope.length > 0, refs: lintCiRefs },
       modelSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

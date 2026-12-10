@@ -318,7 +318,11 @@ export const memoryIntegrityCollector: Collector = {
           MEMORY_PATH_RE.test(path) ||
           MEMORY_PATH_RE.test(text) ||
           INVENTORY_RE.test(path) ||
-          INVENTORY_RE.test(text),
+          INVENTORY_RE.test(text) ||
+          INTEGRITY_RE.test(path) ||
+          INTEGRITY_RE.test(text) ||
+          VERIFY_RE.test(path) ||
+          VERIFY_RE.test(text),
         5,
         isSkippedScanRelPath,
       ).length > 0;
@@ -336,13 +340,17 @@ export const memoryIntegrityCollector: Collector = {
         (INVENTORY_RE.test(path) || INVENTORY_RE.test(text)) &&
         inMem(path, text),
     );
-    const integrityRefs = collectRefs(
+    const integrityMatch = (path: string, text: string) =>
+      (INTEGRITY_RE.test(path) || INTEGRITY_RE.test(text)) &&
+      inMem(path, text);
+    const integrityScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (INTEGRITY_RE.test(path) || INTEGRITY_RE.test(text)) &&
-        inMem(path, text),
+      integrityMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const integrityRefs = collectRefs(ctx.targetPath, maxFiles, integrityMatch);
     const verifyRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -360,7 +368,7 @@ export const memoryIntegrityCollector: Collector = {
           refs: inventoryRefs,
         },
         integrityControl: {
-          found: integrityRefs.length > 0,
+          found: integrityScope.length > 0,
           refs: integrityRefs,
         },
         verification: { found: verifyRefs.length > 0, refs: verifyRefs },

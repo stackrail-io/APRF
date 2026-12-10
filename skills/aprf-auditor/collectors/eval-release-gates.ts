@@ -364,36 +364,47 @@ export const evalReleaseGatesCollector: Collector = {
       isSkippedScanRelPath,
     );
     const gateRefs = collectRefs(ctx.targetPath, maxFiles, gateMatch, 12);
+    const qualityMatch = (path: string, text: string) =>
+      (THRESHOLD_RE.test(path) ||
+        THRESHOLD_RE.test(text) ||
+        GATE_RE.test(path) ||
+        GATE_RE.test(text)) &&
+      QUALITY_RE.test(text);
+    const qualityScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      qualityMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const qualityRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (THRESHOLD_RE.test(path) ||
-          THRESHOLD_RE.test(text) ||
-          GATE_RE.test(path) ||
-          GATE_RE.test(text)) &&
-        QUALITY_RE.test(text),
+      qualityMatch,
       12,
     );
-    const safetyRefs = collectRefs(
+    const safetyMatch = (path: string, text: string) =>
+      (THRESHOLD_RE.test(path) ||
+        THRESHOLD_RE.test(text) ||
+        GATE_RE.test(path) ||
+        GATE_RE.test(text)) &&
+      SAFETY_RE.test(text);
+    const safetyScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (THRESHOLD_RE.test(path) ||
-          THRESHOLD_RE.test(text) ||
-          GATE_RE.test(path) ||
-          GATE_RE.test(text)) &&
-        SAFETY_RE.test(text),
+      safetyMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const safetyRefs = collectRefs(ctx.targetPath, maxFiles, safetyMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildEvalReleaseGatesReport({
       assessedAt: ctx.assessedAt.toISOString(),
       thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
       gates: { found: gateScope.length > 0, refs: gateRefs },
-      quality: { found: qualityRefs.length > 0, refs: qualityRefs },
-      safety: { found: safetyRefs.length > 0, refs: safetyRefs },
+      quality: { found: qualityScope.length > 0, refs: qualityRefs },
+      safety: { found: safetyScope.length > 0, refs: safetyRefs },
       evalSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
