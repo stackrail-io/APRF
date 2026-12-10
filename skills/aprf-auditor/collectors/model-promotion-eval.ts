@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -95,6 +96,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -103,12 +105,21 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
   }
   return [...new Set(refs)];
+}
+
+function isBlockGateSignal(path: string, text: string): boolean {
+  return (
+    (PROMOTION_RE.test(path) ||
+      PROMOTION_RE.test(text) ||
+      BLOCK_RE.test(path)) &&
+    (BLOCK_RE.test(text) || BLOCK_RE.test(path))
+  );
 }
 
 function detectModelSignals(targetPath: string, maxFiles: number): boolean {
@@ -118,8 +129,14 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         MODEL_PATH_RE.test(path) ||
+        PROMOTION_RE.test(path) ||
+        PROMOTION_RE.test(text) ||
+        EVAL_ARTIFACT_RE.test(path) ||
+        EVAL_ARTIFACT_RE.test(text) ||
+        isBlockGateSignal(path, text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -310,10 +327,19 @@ export const modelPromotionEvalCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const modelSignals = detectModelSignals(ctx.targetPath, maxFiles);
 
+    const promotionMatch = (path: string, text: string) =>
+      PROMOTION_RE.test(path) || PROMOTION_RE.test(text);
+    const promotionScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      promotionMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const promotionRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PROMOTION_RE.test(path) || PROMOTION_RE.test(text),
+      promotionMatch,
       12,
     );
     const evalArtifactRefs = collectRefs(
@@ -323,24 +349,29 @@ export const modelPromotionEvalCollector: Collector = {
         EVAL_ARTIFACT_RE.test(path) || EVAL_ARTIFACT_RE.test(text),
       12,
     );
+    const blockGateScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      isBlockGateSignal,
+      12,
+      isSkippedScanRelPath,
+    );
     const blockGateRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROMOTION_RE.test(path) || PROMOTION_RE.test(text) || BLOCK_RE.test(path)) &&
-        (BLOCK_RE.test(text) || BLOCK_RE.test(path)),
+      isBlockGateSignal,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildModelPromotionEvalReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      promotion: { found: promotionRefs.length > 0, refs: promotionRefs },
+      promotion: { found: promotionScope.length > 0, refs: promotionRefs },
       evalArtifact: {
         found: evalArtifactRefs.length > 0,
         refs: evalArtifactRefs,
       },
-      blockGate: { found: blockGateRefs.length > 0, refs: blockGateRefs },
+      blockGate: { found: blockGateScope.length > 0, refs: blockGateRefs },
       modelSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

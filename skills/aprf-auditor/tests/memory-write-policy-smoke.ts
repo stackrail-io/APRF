@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-memwp-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "durable_memory_write_policy.md"),
+      join(t1, "policies", "durable_memory_write_policy.md"),
       `# Durable memory write policy
 allowed writers: agent-runtime, approved-tool
 content classes: fact, preference
@@ -76,9 +76,9 @@ content classes: fact, preference
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "write_policy.md"),
+      join(t3, "policies", "write_policy.md"),
       "durable memory write policy allowed writer content class\n",
     );
     const out3 = join(root, "o3");

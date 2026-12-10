@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -102,6 +103,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 12,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -120,7 +122,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -395,11 +397,19 @@ export const datasetSecretScanGateCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const corpusMatch = (path: string, text: string) =>
+      CORPUS_PUBLISH_RE.test(path) || CORPUS_PUBLISH_RE.test(text);
+    const corpusScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      corpusMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const corpusRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        CORPUS_PUBLISH_RE.test(path) || CORPUS_PUBLISH_RE.test(text),
+      corpusMatch,
       10,
     );
     const gateRefs = collectRefs(
@@ -425,7 +435,7 @@ export const datasetSecretScanGateCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildDatasetSecretScanGateReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      corpusPublish: { found: corpusRefs.length > 0, refs: corpusRefs },
+      corpusPublish: { found: corpusScope.length > 0, refs: corpusRefs },
       scanGate: { found: gateRefs.length > 0, refs: gateRefs },
       blocking: { found: blockRefs.length > 0, refs: blockRefs },
       scanReport: { found: reportRefs.length > 0, refs: reportRefs },

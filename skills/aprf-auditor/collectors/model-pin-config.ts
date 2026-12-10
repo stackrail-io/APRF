@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -96,6 +97,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -116,7 +118,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -131,8 +133,15 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         MODEL_PATH_RE.test(path) ||
+        PIN_RE.test(path) ||
+        PIN_RE.test(text) ||
+        FLOATING_RE.test(path) ||
+        FLOATING_RE.test(text) ||
+        LINT_CI_RE.test(path) ||
+        LINT_CI_RE.test(text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -350,25 +359,38 @@ export const modelPinConfigCollector: Collector = {
         (PIN_RE.test(text) || PIN_RE.test(path)),
       12,
     );
+    const floatingMatch = (path: string, text: string) =>
+      FLOATING_RE.test(path) || FLOATING_RE.test(text);
+    const floatingScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      floatingMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const floatingRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => FLOATING_RE.test(path) || FLOATING_RE.test(text),
+      floatingMatch,
       12,
     );
-    const lintCiRefs = collectRefs(
+    const lintCiMatch = (path: string, text: string) =>
+      LINT_CI_RE.test(path) || LINT_CI_RE.test(text);
+    const lintCiScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => LINT_CI_RE.test(path) || LINT_CI_RE.test(text),
+      lintCiMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const lintCiRefs = collectRefs(ctx.targetPath, maxFiles, lintCiMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildModelPinConfigReport({
       assessedAt: ctx.assessedAt.toISOString(),
       pins: { found: pinRefs.length > 0, refs: pinRefs },
-      floating: { found: floatingRefs.length > 0, refs: floatingRefs },
-      lintCi: { found: lintCiRefs.length > 0, refs: lintCiRefs },
+      floating: { found: floatingScope.length > 0, refs: floatingRefs },
+      lintCi: { found: lintCiScope.length > 0, refs: lintCiRefs },
       modelSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

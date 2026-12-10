@@ -47,9 +47,9 @@ async function main() {
 
   try {
     const target = join(root, "target");
-    mkdirSync(join(target, "docs"), { recursive: true });
+    mkdirSync(join(target, "policies"), { recursive: true });
     writeFileSync(
-      join(target, "docs", "high-privilege-agent-access-review.md"),
+      join(target, "policies", "high-privilege-agent-access-review.md"),
       "# High-privilege agent access review\nRevoke and scope-reduction decisions.\n",
       "utf8",
     );
@@ -124,9 +124,9 @@ async function main() {
 
     // Bare "revoke" / access-review mention must not override N/A + coverage → PASS.
     const weak = join(root, "weak");
-    mkdirSync(join(weak, "docs"), { recursive: true });
+    mkdirSync(join(weak, "policies"), { recursive: true });
     writeFileSync(
-      join(weak, "docs", "ops.md"),
+      join(weak, "policies", "ops.md"),
       "Remember to revoke unused tokens after the access review.\n",
       "utf8",
     );

@@ -44,9 +44,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-ctx-m3-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "sensitive_context_inclusion_policy.md"),
+      join(t1, "policies", "sensitive_context_inclusion_policy.md"),
       "Sensitive class inclusion policy with allow/deny for secrets and regulated data\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -58,9 +58,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "context_data_class.md"),
+      join(t2, "policies", "context_data_class.md"),
       "data-class inclusion_policy allow_deny strip secrets from context\n",
     );
     const out2 = join(root, "o2");
@@ -82,9 +82,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "sensitive_class.md"),
+      join(t3, "policies", "sensitive_class.md"),
       "sensitive_class context policy deny list\n",
     );
     const out3 = join(root, "o3");

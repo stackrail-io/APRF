@@ -40,9 +40,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-mod-r4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "model-inventory.md"),
+      join(t1, "policies", "model-inventory.md"),
       "# Model inventory\nowner: platform\nresidency: us-east-1\nintended_use: chat\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -74,9 +74,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "model-registry.md"),
+      join(t3, "policies", "model-registry.md"),
       "model registry with owner fields\n",
     );
     const out3 = join(root, "o3");
@@ -95,9 +95,9 @@ async function main() {
 
     // Regression: per-field missing counts must not be summed (overlapping rows).
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
+    mkdirSync(join(t4, "policies"), { recursive: true });
     writeFileSync(
-      join(t4, "docs", "model-inventory.md"),
+      join(t4, "policies", "model-inventory.md"),
       "model inventory registry with owner residency intended_use\n",
     );
     const out4 = join(root, "o4");

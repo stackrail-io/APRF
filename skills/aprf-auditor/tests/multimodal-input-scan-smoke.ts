@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-sec-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "image-upload.md"),
+      join(t1, "policies", "image-upload.md"),
       "multimodal image_upload with malware_scan before_model_ingest\n",
     );
     const r1 = await run(t1, join(root, "o1"));

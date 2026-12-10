@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,6 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -106,7 +108,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -124,6 +126,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           path + " " + text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -343,50 +346,66 @@ export const evalOnlineSignalsCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const aiSignals = detectAiSignals(ctx.targetPath, maxFiles);
 
-    const taskRefs = collectRefs(
+    const taskMatch = (path: string, text: string) => {
+      if (!TASK_SUCCESS_RE.test(path) && !TASK_SUCCESS_RE.test(text)) {
+        return false;
+      }
+      return (
+        METRIC_PATH_RE.test(path) ||
+        METRIC_PATH_RE.test(text) ||
+        TASK_SUCCESS_RE.test(path)
+      );
+    };
+    const taskScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => {
-        if (!TASK_SUCCESS_RE.test(path) && !TASK_SUCCESS_RE.test(text)) {
-          return false;
-        }
-        return (
-          METRIC_PATH_RE.test(path) ||
-          METRIC_PATH_RE.test(text) ||
-          TASK_SUCCESS_RE.test(path)
-        );
-      },
+      taskMatch,
+      16,
+      isSkippedScanRelPath,
     );
-    const refusalRefs = collectRefs(
+    const taskRefs = collectRefs(ctx.targetPath, maxFiles, taskMatch);
+    const refusalMatch = (path: string, text: string) => {
+      if (!REFUSAL_RE.test(path) && !REFUSAL_RE.test(text)) return false;
+      return (
+        METRIC_PATH_RE.test(path) ||
+        METRIC_PATH_RE.test(text) ||
+        REFUSAL_RE.test(path)
+      );
+    };
+    const refusalScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => {
-        if (!REFUSAL_RE.test(path) && !REFUSAL_RE.test(text)) return false;
-        return (
-          METRIC_PATH_RE.test(path) ||
-          METRIC_PATH_RE.test(text) ||
-          REFUSAL_RE.test(path)
-        );
-      },
+      refusalMatch,
+      16,
+      isSkippedScanRelPath,
+    );
+    const refusalRefs = collectRefs(ctx.targetPath, maxFiles, refusalMatch);
+    const cadenceMatch = (path: string, text: string) =>
+      (TASK_SUCCESS_RE.test(text) ||
+        REFUSAL_RE.test(text) ||
+        METRIC_PATH_RE.test(path) ||
+        METRIC_PATH_RE.test(text)) &&
+      CADENCE_RE.test(text);
+    const cadenceScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      cadenceMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const cadenceRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (TASK_SUCCESS_RE.test(text) ||
-          REFUSAL_RE.test(text) ||
-          METRIC_PATH_RE.test(path) ||
-          METRIC_PATH_RE.test(text)) &&
-        CADENCE_RE.test(text),
+      cadenceMatch,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildEvalOnlineSignalsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      taskSuccessFailure: { found: taskRefs.length > 0, refs: taskRefs },
-      safetyRefusals: { found: refusalRefs.length > 0, refs: refusalRefs },
-      cadence: { found: cadenceRefs.length > 0, refs: cadenceRefs },
+      taskSuccessFailure: { found: taskScope.length > 0, refs: taskRefs },
+      safetyRefusals: { found: refusalScope.length > 0, refs: refusalRefs },
+      cadence: { found: cadenceScope.length > 0, refs: cadenceRefs },
       aiSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

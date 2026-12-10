@@ -46,9 +46,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "critical_memory_classes.md"),
+      join(t2, "policies", "critical_memory_classes.md"),
       "critical memory classes inventory with signed integrity protection\n",
     );
     const out2 = join(root, "o2");

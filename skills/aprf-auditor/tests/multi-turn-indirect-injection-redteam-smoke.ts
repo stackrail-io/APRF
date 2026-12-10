@@ -89,9 +89,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "injection-suite.md"),
+      join(t3, "policies", "injection-suite.md"),
       "injection_suite multiturn conversational_inject\n",
     );
     const out3 = join(root, "o3");

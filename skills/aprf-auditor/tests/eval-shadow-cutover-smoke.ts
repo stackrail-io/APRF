@@ -103,8 +103,8 @@ async function main() {
     }
 
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
-    writeFileSync(join(t4, "docs", "readme.md"), "llm service\n");
+    mkdirSync(join(t4, "policies"), { recursive: true });
+    writeFileSync(join(t4, "policies", "readme.md"), "llm service\n");
     const out4 = join(root, "o4");
     mkdirSync(join(out4, "imports", "eval-shadow-cutover"), { recursive: true });
     writeFileSync(

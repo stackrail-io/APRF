@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -92,6 +93,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -100,7 +102,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -333,10 +335,13 @@ export const modelPayloadRedactionCollector: Collector = {
         maxFiles,
         (path, text) =>
           PATH_RE.test(path) ||
+          PIPELINE_RE.test(path) ||
+          PIPELINE_RE.test(text) ||
           /\b(model[\s_-]*request|prompt[\s_-]*payload|llm[\s_-]*input|openai|anthropic)\b/i.test(
             text,
           ),
         5,
+        isSkippedScanRelPath,
       ).length > 0;
 
     const inCtx = (path: string, text: string) =>
@@ -349,13 +354,17 @@ export const modelPayloadRedactionCollector: Collector = {
         (FIELD_INV_RE.test(path) || FIELD_INV_RE.test(text)) &&
         inCtx(path, text),
     );
-    const pipelineRefs = collectRefs(
+    const pipelineMatch = (path: string, text: string) =>
+      (PIPELINE_RE.test(path) || PIPELINE_RE.test(text)) &&
+      inCtx(path, text);
+    const pipelineScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PIPELINE_RE.test(path) || PIPELINE_RE.test(text)) &&
-        inCtx(path, text),
+      pipelineMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const pipelineRefs = collectRefs(ctx.targetPath, maxFiles, pipelineMatch);
     const failClosedRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -370,7 +379,7 @@ export const modelPayloadRedactionCollector: Collector = {
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
         fieldInventory: { found: fieldRefs.length > 0, refs: fieldRefs },
-        pipeline: { found: pipelineRefs.length > 0, refs: pipelineRefs },
+        pipeline: { found: pipelineScope.length > 0, refs: pipelineRefs },
         failClosed: { found: failClosedRefs.length > 0, refs: failClosedRefs },
       },
       modelTrafficSignals,

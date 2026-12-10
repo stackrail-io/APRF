@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "one-click-rollback.md"),
+      join(t2, "policies", "one-click-rollback.md"),
       "one-click rollback for AI release units\nrollback exercise within RTO\n",
     );
     const out2 = join(root, "o2");

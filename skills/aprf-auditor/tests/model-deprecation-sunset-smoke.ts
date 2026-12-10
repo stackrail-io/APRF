@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-mod-r1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "model-deprecation.md"),
+      join(t1, "policies", "model-deprecation.md"),
       "# Model deprecation\nnotice_period: 90 days\nforced_sunset: true\nsunset_date for superseded pins\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "eol-policy.md"),
+      join(t3, "policies", "eol-policy.md"),
       "embedding EOL and model sunset policy with notice period\n",
     );
     const out3 = join(root, "o3");

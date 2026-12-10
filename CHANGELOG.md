@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versioning is Se
 - In-scope AI apps score missing harm-policy / disclosure / playbooks / journey-SLO / eval-suite-CI / distributed-trace linkage as NOT_DEMONSTRATED, not N/A.
 - Control-evidence scans skip `docs/`, `examples/`, root README/CODE_OF_CONDUCT/CONTRIBUTING/CHANGELOG/SECURITY, and `.github` except `workflows/` (nested template READMEs still count; the walk still visits `examples/` for secrets).
 - Remaining collectors through context-compaction apply that control-evidence skip (fixture smokes write under `policies/`). Scope/inventory scans still see `docs/` and `.github/actions` so they can override `present=false` N/A; PASS still needs evidence refs or an explicit import.
+- Remaining collectors from context-sensitive-inclusion through platform-scaffolding apply that control-evidence skip (fixture smokes write under `policies/`).
 - Eval-CI, traces, agent-loop, and injection-policy matching ignore generic PR workflows, bare `openai`/`anthropic`/`mcp`, `has_permission`, and credential-injection tests. Missing eval/trace surfaces on in-scope AI apps are NOT_DEMONSTRATED.
 - HTTP auth probe no longer seeds builtin AI prefixes when no OpenAPI/FastAPI routes were found.
 - First batch of collectors honor the CLI `--max-files` walk cap (no per-collector 4000/5000/8000 floors). Applicability/signal scans in that batch no longer clamp to 2000 files. N/A from a missing surface requires a complete walk (truncated scans stay not demonstrated).

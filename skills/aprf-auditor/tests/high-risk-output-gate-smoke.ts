@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "high-risk-paths.md"),
+      join(t2, "policies", "high-risk-paths.md"),
       "high_risk_side_effect_path inventory impact_tier write_irreversible contract_test\n",
     );
     const out2 = join(root, "o2");

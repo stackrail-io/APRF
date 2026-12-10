@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -102,6 +103,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -110,7 +112,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 120_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -129,6 +131,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -270,7 +273,7 @@ export function buildPlatformGoldenPathReport(opts: {
     REVIEW_MAX_AGE_DAYS,
   );
   const passOk =
-    (opts.imported.docPresent === true || opts.docs.found) &&
+    (opts.imported.docPresent === true || opts.docs.refs.length > 0) &&
     metaOk &&
     sectionsComplete &&
     reviewOk &&
@@ -376,6 +379,7 @@ export const platformGoldenPathCollector: Collector = {
       maxFiles,
       extensions: [".md", ".mdx", ".rst", ".txt", ".yml", ".yaml", ".html"],
     });
+    let docsInScope = false;
     for (const f of files) {
       const r = rel(ctx.targetPath, f);
       if (isSkippedScanRelPath(r)) continue;
@@ -391,6 +395,8 @@ export const platformGoldenPathCollector: Collector = {
       ) {
         continue;
       }
+      docsInScope = true;
+      if (isSkippedControlEvidenceRelPath(r)) continue;
       docHits.push({
         ref: r,
         coversAuth: AUTH_RE.test(text),
@@ -411,7 +417,7 @@ export const platformGoldenPathCollector: Collector = {
     const report = buildPlatformGoldenPathReport({
       assessedAt: ctx.assessedAt.toISOString(),
       docs: {
-        found: docRefs.length > 0,
+        found: docsInScope,
         refs: docRefs,
         coversAuth,
         coversSecrets,

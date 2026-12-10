@@ -195,9 +195,9 @@ jobs:
 
     // Corpus-publish alone blocks N/A launder.
     const tCorpus = join(root, "t-corpus");
-    mkdirSync(join(tCorpus, "docs"), { recursive: true });
+    mkdirSync(join(tCorpus, "policies"), { recursive: true });
     writeFileSync(
-      join(tCorpus, "docs", "corpus_publish.md"),
+      join(tCorpus, "policies", "corpus_publish.md"),
       "Pipeline for fine-tune corpus publish to the training registry.\n",
     );
     const outCorpusNa = join(root, "o-corpus-na");

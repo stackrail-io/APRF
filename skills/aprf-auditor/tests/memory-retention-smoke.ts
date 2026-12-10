@@ -34,9 +34,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-memret-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "memory_retention_policy.md"),
+      join(t1, "policies", "memory_retention_policy.md"),
       `# Memory retention policy
 conversation memory: retain for 30 days
 durable memory: retention period 90 days
@@ -73,9 +73,9 @@ vector memory class TTL policy
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "retention.md"),
+      join(t3, "policies", "retention.md"),
       "memory class retention period TTL policy\n",
     );
     const out3 = join(root, "o3");

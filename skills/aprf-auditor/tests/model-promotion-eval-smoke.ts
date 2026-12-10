@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "model-promotion.md"),
+      join(t2, "policies", "model-promotion.md"),
       "model promotion requires eval pass artifact\nblock promote without eval\nfail closed on missing eval gate\n",
     );
     const out2 = join(root, "o2");
@@ -106,9 +106,9 @@ async function main() {
 
     // Regression: evalRequiredOnPromotion must override earlier blockingGate=false.
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
+    mkdirSync(join(t4, "policies"), { recursive: true });
     writeFileSync(
-      join(t4, "docs", "model-promotion.md"),
+      join(t4, "policies", "model-promotion.md"),
       "model promotion requires eval pass artifact\nblock promote without eval\n",
     );
     const out4 = join(root, "o4");

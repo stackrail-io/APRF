@@ -39,9 +39,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-mempromo-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "memory_architecture.md"),
+      join(t1, "policies", "memory_architecture.md"),
       `# Memory architecture
 working memory vs durable memory
 promotion rule: promote_to_durable
@@ -80,9 +80,9 @@ promotion rule: promote_to_durable
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "promo.md"),
+      join(t3, "policies", "promo.md"),
       "working memory durable memory promotion rule\n",
     );
     const out3 = join(root, "o3");

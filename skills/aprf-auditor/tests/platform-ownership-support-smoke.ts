@@ -46,9 +46,9 @@ async function main() {
     throw new Error(`expected not_applicable, got ${r0.summary.statusHint}`);
   }
 
-  mkdirSync(join(targetDir, "docs", "platform"), { recursive: true });
+  mkdirSync(join(targetDir, "policies", "platform"), { recursive: true });
   writeFileSync(
-    join(targetDir, "docs", "platform", "ai-platform-support.md"),
+    join(targetDir, "policies", "platform", "ai-platform-support.md"),
     `
 # AI platform paved road — ownership & support
 

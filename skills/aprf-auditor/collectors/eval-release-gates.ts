@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -107,6 +108,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -115,7 +117,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -133,6 +135,7 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
         isEvalConfigFile(path) ||
         /\b(promptfoo|redteam|eval[\s_-]*suite|npx promptfoo)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -351,42 +354,57 @@ export const evalReleaseGatesCollector: Collector = {
         return EVAL_PATH_RE.test(path) || THRESHOLD_RE.test(path);
       },
     );
-    const gateRefs = collectRefs(
+    const gateMatch = (path: string, text: string) =>
+      GATE_RE.test(path) || GATE_RE.test(text);
+    const gateScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => GATE_RE.test(path) || GATE_RE.test(text),
+      gateMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const gateRefs = collectRefs(ctx.targetPath, maxFiles, gateMatch, 12);
+    const qualityMatch = (path: string, text: string) =>
+      (THRESHOLD_RE.test(path) ||
+        THRESHOLD_RE.test(text) ||
+        GATE_RE.test(path) ||
+        GATE_RE.test(text)) &&
+      QUALITY_RE.test(text);
+    const qualityScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      qualityMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const qualityRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (THRESHOLD_RE.test(path) ||
-          THRESHOLD_RE.test(text) ||
-          GATE_RE.test(path) ||
-          GATE_RE.test(text)) &&
-        QUALITY_RE.test(text),
+      qualityMatch,
       12,
     );
-    const safetyRefs = collectRefs(
+    const safetyMatch = (path: string, text: string) =>
+      (THRESHOLD_RE.test(path) ||
+        THRESHOLD_RE.test(text) ||
+        GATE_RE.test(path) ||
+        GATE_RE.test(text)) &&
+      SAFETY_RE.test(text);
+    const safetyScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (THRESHOLD_RE.test(path) ||
-          THRESHOLD_RE.test(text) ||
-          GATE_RE.test(path) ||
-          GATE_RE.test(text)) &&
-        SAFETY_RE.test(text),
+      safetyMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const safetyRefs = collectRefs(ctx.targetPath, maxFiles, safetyMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildEvalReleaseGatesReport({
       assessedAt: ctx.assessedAt.toISOString(),
       thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
-      gates: { found: gateRefs.length > 0, refs: gateRefs },
-      quality: { found: qualityRefs.length > 0, refs: qualityRefs },
-      safety: { found: safetyRefs.length > 0, refs: safetyRefs },
+      gates: { found: gateScope.length > 0, refs: gateRefs },
+      quality: { found: qualityScope.length > 0, refs: qualityRefs },
+      safety: { found: safetyScope.length > 0, refs: safetyRefs },
       evalSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

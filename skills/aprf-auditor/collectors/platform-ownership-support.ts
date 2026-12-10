@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,6 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -114,7 +116,7 @@ function collectRefs(
   const all = [...new Set([...files, ...named])];
   for (const f of all) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -135,6 +137,7 @@ function detectAiSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -385,12 +388,27 @@ export const platformOwnershipSupportCollector: Collector = {
       AI_PATH_RE.test(path) ||
       /CODEOWNERS|OWNERS|SUPPORT|ONCALL|ON-CALL|PAGER/i.test(path);
 
+    const skipExceptCodeowners = (relPath: string) => {
+      const n = relPath.replace(/\\/g, "/");
+      if (/(^|\/)(CODEOWNERS|OWNERS)$/i.test(n)) return false;
+      return isSkippedControlEvidenceRelPath(relPath);
+    };
+    const ownershipMatch = (path: string, text: string) =>
+      (OWNER_RE.test(path) || OWNER_RE.test(text)) &&
+      inPlatformContext(path, text);
+    const ownershipScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      ownershipMatch,
+      16,
+      isSkippedScanRelPath,
+    );
     const ownershipRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (OWNER_RE.test(path) || OWNER_RE.test(text)) &&
-        inPlatformContext(path, text),
+      ownershipMatch,
+      16,
+      skipExceptCodeowners,
     );
     const supportRefs = collectRefs(
       ctx.targetPath,
@@ -420,7 +438,7 @@ export const platformOwnershipSupportCollector: Collector = {
     const report = buildPlatformOwnershipSupportReport({
       assessedAt: ctx.assessedAt.toISOString(),
       ownership: {
-        found: ownershipRefs.length > 0,
+        found: ownershipScope.length > 0 || ownershipRefs.length > 0,
         refs: ownershipRefs,
       },
       supportChannel: {
