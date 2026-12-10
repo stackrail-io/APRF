@@ -133,6 +133,10 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         MODEL_PATH_RE.test(path) ||
+        PIN_RE.test(path) ||
+        PIN_RE.test(text) ||
+        FLOATING_RE.test(path) ||
+        FLOATING_RE.test(text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -353,10 +357,19 @@ export const modelPinConfigCollector: Collector = {
         (PIN_RE.test(text) || PIN_RE.test(path)),
       12,
     );
+    const floatingMatch = (path: string, text: string) =>
+      FLOATING_RE.test(path) || FLOATING_RE.test(text);
+    const floatingScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      floatingMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const floatingRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => FLOATING_RE.test(path) || FLOATING_RE.test(text),
+      floatingMatch,
       12,
     );
     const lintCiRefs = collectRefs(
@@ -370,7 +383,7 @@ export const modelPinConfigCollector: Collector = {
     const report = buildModelPinConfigReport({
       assessedAt: ctx.assessedAt.toISOString(),
       pins: { found: pinRefs.length > 0, refs: pinRefs },
-      floating: { found: floatingRefs.length > 0, refs: floatingRefs },
+      floating: { found: floatingScope.length > 0, refs: floatingRefs },
       lintCi: { found: lintCiRefs.length > 0, refs: lintCiRefs },
       modelSignals,
       imported,

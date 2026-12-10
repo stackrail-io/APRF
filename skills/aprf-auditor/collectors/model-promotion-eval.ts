@@ -120,6 +120,10 @@ function detectModelSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         MODEL_PATH_RE.test(path) ||
+        PROMOTION_RE.test(path) ||
+        PROMOTION_RE.test(text) ||
+        EVAL_ARTIFACT_RE.test(path) ||
+        EVAL_ARTIFACT_RE.test(text) ||
         /\b(openai|anthropic|bedrock|vertexai|azure.?openai|llm)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -313,10 +317,19 @@ export const modelPromotionEvalCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const modelSignals = detectModelSignals(ctx.targetPath, maxFiles);
 
+    const promotionMatch = (path: string, text: string) =>
+      PROMOTION_RE.test(path) || PROMOTION_RE.test(text);
+    const promotionScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      promotionMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const promotionRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PROMOTION_RE.test(path) || PROMOTION_RE.test(text),
+      promotionMatch,
       12,
     );
     const evalArtifactRefs = collectRefs(
@@ -338,7 +351,7 @@ export const modelPromotionEvalCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildModelPromotionEvalReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      promotion: { found: promotionRefs.length > 0, refs: promotionRefs },
+      promotion: { found: promotionScope.length > 0, refs: promotionRefs },
       evalArtifact: {
         found: evalArtifactRefs.length > 0,
         refs: evalArtifactRefs,

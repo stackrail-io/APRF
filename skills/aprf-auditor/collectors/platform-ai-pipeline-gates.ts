@@ -235,9 +235,9 @@ export function buildPlatformAiPipelineGatesReport(opts: {
 }): PlatformAiPipelineGatesReport {
   const notes: string[] = [];
   const allThreeFromRepo =
-    opts.gates.auth.found &&
-    opts.gates.secretScan.found &&
-    opts.gates.evals.found;
+    opts.gates.auth.refs.length > 0 &&
+    opts.gates.secretScan.refs.length > 0 &&
+    opts.gates.evals.refs.length > 0;
   const allThreeFromImport =
     opts.imported.authGatePresent === true &&
     opts.imported.secretScanPresent === true &&
@@ -388,27 +388,39 @@ export const platformAiPipelineGatesCollector: Collector = {
       AI_PATH_RE.test(text) ||
       /\b(ci|workflow|pipeline|pre-commit|golden[_-]?path)\b/i.test(path);
 
-    const authRefs = collectRefs(
+    const authMatch = (path: string, text: string) =>
+      (AUTH_GATE_RE.test(path) || AUTH_GATE_RE.test(text)) &&
+      inPipelineContext(path, text);
+    const authScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (AUTH_GATE_RE.test(path) || AUTH_GATE_RE.test(text)) &&
-        inPipelineContext(path, text),
+      authMatch,
+      16,
+      isSkippedScanRelPath,
     );
-    const secretRefs = collectRefs(
+    const authRefs = collectRefs(ctx.targetPath, maxFiles, authMatch);
+    const secretMatch = (path: string, text: string) =>
+      (SECRET_SCAN_RE.test(path) || SECRET_SCAN_RE.test(text)) &&
+      inPipelineContext(path, text);
+    const secretScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (SECRET_SCAN_RE.test(path) || SECRET_SCAN_RE.test(text)) &&
-        inPipelineContext(path, text),
+      secretMatch,
+      16,
+      isSkippedScanRelPath,
     );
-    const evalRefs = collectRefs(
+    const secretRefs = collectRefs(ctx.targetPath, maxFiles, secretMatch);
+    const evalMatch = (path: string, text: string) =>
+      (EVAL_GATE_RE.test(path) || EVAL_GATE_RE.test(text)) &&
+      inPipelineContext(path, text);
+    const evalScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (EVAL_GATE_RE.test(path) || EVAL_GATE_RE.test(text)) &&
-        inPipelineContext(path, text),
+      evalMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const evalRefs = collectRefs(ctx.targetPath, maxFiles, evalMatch);
     const blockingRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -422,9 +434,9 @@ export const platformAiPipelineGatesCollector: Collector = {
     const report = buildPlatformAiPipelineGatesReport({
       assessedAt: ctx.assessedAt.toISOString(),
       gates: {
-        auth: { found: authRefs.length > 0, refs: authRefs },
-        secretScan: { found: secretRefs.length > 0, refs: secretRefs },
-        evals: { found: evalRefs.length > 0, refs: evalRefs },
+        auth: { found: authScope.length > 0, refs: authRefs },
+        secretScan: { found: secretScope.length > 0, refs: secretRefs },
+        evals: { found: evalScope.length > 0, refs: evalRefs },
         blockingSignals: {
           found: blockingRefs.length > 0,
           refs: blockingRefs,

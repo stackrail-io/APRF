@@ -296,7 +296,7 @@ export function buildIdentityPropagationReport(opts: {
     opts.imported.ageDays <= IMPORT_MAX_AGE_DAYS;
   const designOk =
     opts.imported.identityPropagationDesignDocumented === true ||
-    opts.design.found;
+    opts.design.refs.length > 0;
   const subjectOk =
     opts.imported.privilegedToolCallsWithEndUserOrDocumentedServiceSubjectPct ===
     100;
@@ -328,7 +328,7 @@ export function buildIdentityPropagationReport(opts: {
         opts.imported.anonymousPrivilegedHops > 0) ||
       // In-repo design docs override a negative import design attest.
       (opts.imported.identityPropagationDesignDocumented === false &&
-        !opts.design.found) ||
+        opts.design.refs.length === 0) ||
       (opts.imported.ageDays !== null &&
         opts.imported.ageDays > IMPORT_MAX_AGE_DAYS));
 
@@ -429,12 +429,16 @@ export const identityPropagationCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const designRefs = collectRefs(
+    const designMatch = (path: string, text: string) =>
+      DESIGN_RE.test(path) || DESIGN_RE.test(text);
+    const designScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => DESIGN_RE.test(path) || DESIGN_RE.test(text),
+      designMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const designRefs = collectRefs(ctx.targetPath, maxFiles, designMatch, 10);
     const toolChainMatch = (path: string, text: string) =>
       TOOL_CHAIN_RE.test(path) || TOOL_CHAIN_RE.test(text);
     const toolChainScope = collectRefs(
@@ -450,26 +454,34 @@ export const identityPropagationCollector: Collector = {
       toolChainMatch,
       10,
     );
-    const traceRefs = collectRefs(
+    const traceMatch = (path: string, text: string) =>
+      TRACE_RE.test(path) || TRACE_RE.test(text);
+    const traceScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TRACE_RE.test(path) || TRACE_RE.test(text),
+      traceMatch,
       10,
+      isSkippedScanRelPath,
     );
-    const sampleRefs = collectRefs(
+    const traceRefs = collectRefs(ctx.targetPath, maxFiles, traceMatch, 10);
+    const sampleMatch = (path: string, text: string) =>
+      SAMPLE_RE.test(path) || SAMPLE_RE.test(text);
+    const sampleScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SAMPLE_RE.test(path) || SAMPLE_RE.test(text),
+      sampleMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const sampleRefs = collectRefs(ctx.targetPath, maxFiles, sampleMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildIdentityPropagationReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      design: { found: designRefs.length > 0, refs: designRefs },
+      design: { found: designScope.length > 0, refs: designRefs },
       toolChain: { found: toolChainScope.length > 0, refs: toolChainRefs },
-      traces: { found: traceRefs.length > 0, refs: traceRefs },
-      sample: { found: sampleRefs.length > 0, refs: sampleRefs },
+      traces: { found: traceScope.length > 0, refs: traceRefs },
+      sample: { found: sampleScope.length > 0, refs: sampleRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

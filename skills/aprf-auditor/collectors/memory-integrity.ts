@@ -314,7 +314,11 @@ export const memoryIntegrityCollector: Collector = {
       collectRefs(
         ctx.targetPath,
         maxFiles,
-        (path, text) => MEMORY_PATH_RE.test(path) || MEMORY_PATH_RE.test(text),
+        (path, text) =>
+          MEMORY_PATH_RE.test(path) ||
+          MEMORY_PATH_RE.test(text) ||
+          INVENTORY_RE.test(path) ||
+          INVENTORY_RE.test(text),
         5,
         isSkippedScanRelPath,
       ).length > 0;

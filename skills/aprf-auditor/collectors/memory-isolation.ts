@@ -108,6 +108,8 @@ function collectRefs(
       ".tsx",
       ".js",
       ".jsx",
+      ".mjs",
+      ".cjs",
       ".py",
     ],
   });

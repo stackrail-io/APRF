@@ -335,6 +335,8 @@ export const modelPayloadRedactionCollector: Collector = {
         maxFiles,
         (path, text) =>
           PATH_RE.test(path) ||
+          PIPELINE_RE.test(path) ||
+          PIPELINE_RE.test(text) ||
           /\b(model[\s_-]*request|prompt[\s_-]*payload|llm[\s_-]*input|openai|anthropic)\b/i.test(
             text,
           ),
@@ -352,13 +354,17 @@ export const modelPayloadRedactionCollector: Collector = {
         (FIELD_INV_RE.test(path) || FIELD_INV_RE.test(text)) &&
         inCtx(path, text),
     );
-    const pipelineRefs = collectRefs(
+    const pipelineMatch = (path: string, text: string) =>
+      (PIPELINE_RE.test(path) || PIPELINE_RE.test(text)) &&
+      inCtx(path, text);
+    const pipelineScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PIPELINE_RE.test(path) || PIPELINE_RE.test(text)) &&
-        inCtx(path, text),
+      pipelineMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const pipelineRefs = collectRefs(ctx.targetPath, maxFiles, pipelineMatch);
     const failClosedRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -373,7 +379,7 @@ export const modelPayloadRedactionCollector: Collector = {
       assessedAt: ctx.assessedAt.toISOString(),
       signals: {
         fieldInventory: { found: fieldRefs.length > 0, refs: fieldRefs },
-        pipeline: { found: pipelineRefs.length > 0, refs: pipelineRefs },
+        pipeline: { found: pipelineScope.length > 0, refs: pipelineRefs },
         failClosed: { found: failClosedRefs.length > 0, refs: failClosedRefs },
       },
       modelTrafficSignals,

@@ -388,12 +388,27 @@ export const platformOwnershipSupportCollector: Collector = {
       AI_PATH_RE.test(path) ||
       /CODEOWNERS|OWNERS|SUPPORT|ONCALL|ON-CALL|PAGER/i.test(path);
 
+    const skipExceptCodeowners = (relPath: string) => {
+      const n = relPath.replace(/\\/g, "/");
+      if (/(^|\/)(CODEOWNERS|OWNERS)$/i.test(n)) return false;
+      return isSkippedControlEvidenceRelPath(relPath);
+    };
+    const ownershipMatch = (path: string, text: string) =>
+      (OWNER_RE.test(path) || OWNER_RE.test(text)) &&
+      inPlatformContext(path, text);
+    const ownershipScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      ownershipMatch,
+      16,
+      isSkippedScanRelPath,
+    );
     const ownershipRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (OWNER_RE.test(path) || OWNER_RE.test(text)) &&
-        inPlatformContext(path, text),
+      ownershipMatch,
+      16,
+      skipExceptCodeowners,
     );
     const supportRefs = collectRefs(
       ctx.targetPath,
@@ -423,7 +438,7 @@ export const platformOwnershipSupportCollector: Collector = {
     const report = buildPlatformOwnershipSupportReport({
       assessedAt: ctx.assessedAt.toISOString(),
       ownership: {
-        found: ownershipRefs.length > 0,
+        found: ownershipScope.length > 0 || ownershipRefs.length > 0,
         refs: ownershipRefs,
       },
       supportChannel: {

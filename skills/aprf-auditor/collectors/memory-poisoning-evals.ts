@@ -351,7 +351,11 @@ export const memoryPoisoningEvalsCollector: Collector = {
       collectRefs(
         ctx.targetPath,
         maxFiles,
-        (path, text) => MEMORY_PATH_RE.test(path) || MEMORY_PATH_RE.test(text),
+        (path, text) =>
+          MEMORY_PATH_RE.test(path) ||
+          MEMORY_PATH_RE.test(text) ||
+          POISON_RE.test(path) ||
+          POISON_RE.test(text),
         5,
         isSkippedScanRelPath,
       ).length > 0;

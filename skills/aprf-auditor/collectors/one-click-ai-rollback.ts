@@ -121,6 +121,8 @@ function detectAiReleaseSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         AI_RELEASE_RE.test(path) ||
+        ONE_CLICK_RE.test(path) ||
+        ONE_CLICK_RE.test(text) ||
         /\b(ai[\s_-]*release|model[\s_-]*pin|prompt[\s_-]*release)\b/i.test(
           text,
         ),
@@ -314,10 +316,19 @@ export const oneClickAiRollbackCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const aiReleaseSignals = detectAiReleaseSignals(ctx.targetPath, maxFiles);
 
+    const oneClickMatch = (path: string, text: string) =>
+      ONE_CLICK_RE.test(path) || ONE_CLICK_RE.test(text);
+    const oneClickScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      oneClickMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const oneClickRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => ONE_CLICK_RE.test(path) || ONE_CLICK_RE.test(text),
+      oneClickMatch,
       12,
     );
     const scriptRefs = collectRefs(
@@ -336,7 +347,7 @@ export const oneClickAiRollbackCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildOneClickAiRollbackReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      oneClick: { found: oneClickRefs.length > 0, refs: oneClickRefs },
+      oneClick: { found: oneClickScope.length > 0, refs: oneClickRefs },
       script: { found: scriptRefs.length > 0, refs: scriptRefs },
       exercise: { found: exerciseRefs.length > 0, refs: exerciseRefs },
       aiReleaseSignals,

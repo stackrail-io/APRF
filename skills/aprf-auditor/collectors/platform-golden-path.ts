@@ -273,7 +273,7 @@ export function buildPlatformGoldenPathReport(opts: {
     REVIEW_MAX_AGE_DAYS,
   );
   const passOk =
-    (opts.imported.docPresent === true || opts.docs.found) &&
+    (opts.imported.docPresent === true || opts.docs.refs.length > 0) &&
     metaOk &&
     sectionsComplete &&
     reviewOk &&
@@ -379,9 +379,10 @@ export const platformGoldenPathCollector: Collector = {
       maxFiles,
       extensions: [".md", ".mdx", ".rst", ".txt", ".yml", ".yaml", ".html"],
     });
+    let docsInScope = false;
     for (const f of files) {
       const r = rel(ctx.targetPath, f);
-      if (isSkippedControlEvidenceRelPath(r)) continue;
+      if (isSkippedScanRelPath(r)) continue;
       const text = readText(f, 120_000) || "";
       if (!GOLDEN_PATH_RE.test(r) && !GOLDEN_PATH_RE.test(text)) continue;
       if (
@@ -394,6 +395,8 @@ export const platformGoldenPathCollector: Collector = {
       ) {
         continue;
       }
+      docsInScope = true;
+      if (isSkippedControlEvidenceRelPath(r)) continue;
       docHits.push({
         ref: r,
         coversAuth: AUTH_RE.test(text),
@@ -414,7 +417,7 @@ export const platformGoldenPathCollector: Collector = {
     const report = buildPlatformGoldenPathReport({
       assessedAt: ctx.assessedAt.toISOString(),
       docs: {
-        found: docRefs.length > 0,
+        found: docsInScope,
         refs: docRefs,
         coversAuth,
         coversSecrets,

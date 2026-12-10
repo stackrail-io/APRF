@@ -354,12 +354,16 @@ export const evalReleaseGatesCollector: Collector = {
         return EVAL_PATH_RE.test(path) || THRESHOLD_RE.test(path);
       },
     );
-    const gateRefs = collectRefs(
+    const gateMatch = (path: string, text: string) =>
+      GATE_RE.test(path) || GATE_RE.test(text);
+    const gateScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => GATE_RE.test(path) || GATE_RE.test(text),
+      gateMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const gateRefs = collectRefs(ctx.targetPath, maxFiles, gateMatch, 12);
     const qualityRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -387,7 +391,7 @@ export const evalReleaseGatesCollector: Collector = {
     const report = buildEvalReleaseGatesReport({
       assessedAt: ctx.assessedAt.toISOString(),
       thresholds: { found: thresholdRefs.length > 0, refs: thresholdRefs },
-      gates: { found: gateRefs.length > 0, refs: gateRefs },
+      gates: { found: gateScope.length > 0, refs: gateRefs },
       quality: { found: qualityRefs.length > 0, refs: qualityRefs },
       safety: { found: safetyRefs.length > 0, refs: safetyRefs },
       evalSignals,
