@@ -180,6 +180,105 @@ async function main() {
       );
     }
 
+    // docs/ inventory overrides present=false N/A but cannot unlock PASS.
+    const tDocsInv = join(root, "t-docs-inv");
+    mkdirSync(join(tDocsInv, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocsInv, "docs", "gpu-cluster.md"),
+      "shared_gpu multi_tenant_inference nvidia_mig\n",
+    );
+    const docsGood = {
+      measuredAt: new Date().toISOString(),
+      sharedAiAcceleratorInfrastructurePresent: false,
+      isolationControlsDocumented: true,
+      isolationOrCapacityTestMeetsStatedLimits: true,
+    };
+    const outDocsPartial = join(root, "o-docs-partial");
+    mkdirSync(join(outDocsPartial, "imports", "shared-accelerator-isolation"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsPartial,
+        "imports",
+        "shared-accelerator-isolation",
+        "coverage.json",
+      ),
+      JSON.stringify(docsGood),
+    );
+    const rDocsPartial = await run(tDocsInv, outDocsPartial);
+    if (rDocsPartial.summary.statusHint === "not_applicable") {
+      throw new Error(
+        "docs inventory must override present=false N/A",
+      );
+    }
+    if (rDocsPartial.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocsPartial.summary)}`,
+      );
+    }
+    if (
+      rDocsPartial.signals.sharedAccelerators.refs.some((r) =>
+        r.includes("docs/gpu-cluster.md"),
+      )
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocsPartial.signals.sharedAccelerators.refs)}`,
+      );
+    }
+
+    const outDocsFail = join(root, "o-docs-fail");
+    mkdirSync(join(outDocsFail, "imports", "shared-accelerator-isolation"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsFail,
+        "imports",
+        "shared-accelerator-isolation",
+        "coverage.json",
+      ),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        sharedAiAcceleratorInfrastructurePresent: false,
+        isolationControlsDocumented: false,
+        isolationOrCapacityTestMeetsStatedLimits: false,
+      }),
+    );
+    const rDocsFail = await run(tDocsInv, outDocsFail);
+    if (
+      rDocsFail.summary.statusHint !== "fail" ||
+      rDocsFail.summary.infM4Satisfied !== false
+    ) {
+      throw new Error(
+        `docs inventory + adverse metrics should fail: ${JSON.stringify(rDocsFail.summary)}`,
+      );
+    }
+
+    const outDocsEligible = join(root, "o-docs-eligible");
+    mkdirSync(
+      join(outDocsEligible, "imports", "shared-accelerator-isolation"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(
+        outDocsEligible,
+        "imports",
+        "shared-accelerator-isolation",
+        "coverage.json",
+      ),
+      JSON.stringify(docsGood),
+    );
+    const rDocsEligible = await run(t1, outDocsEligible);
+    if (
+      rDocsEligible.summary.statusHint !== "pass" ||
+      rDocsEligible.summary.infM4Satisfied !== true
+    ) {
+      throw new Error(
+        `eligible inventory + metrics should pass: ${JSON.stringify(rDocsEligible.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor shared-accelerator-isolation smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

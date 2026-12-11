@@ -244,6 +244,108 @@ async function main() {
       );
     }
 
+    // .github/actions WI overrides present=false N/A but cannot unlock PASS.
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "identity"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "identity", "action.yml"),
+      "workload_identity\n",
+    );
+    const actionsGood = {
+      measuredAt: new Date().toISOString(),
+      selfHostedModelRuntimesPresent: false,
+      selfHostedModelRuntimesWithWorkloadIdentityPct: 100,
+      staticSharedKeysInRuntimeInventory: 0,
+      sampleAuthenticatedCallsPresent: true,
+    };
+    const outActionsPartial = join(root, "o-actions-partial");
+    mkdirSync(
+      join(outActionsPartial, "imports", "workload-identity-runtimes"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(
+        outActionsPartial,
+        "imports",
+        "workload-identity-runtimes",
+        "coverage.json",
+      ),
+      JSON.stringify(actionsGood),
+    );
+    const rActionsPartial = await run(tActions, outActionsPartial);
+    if (rActionsPartial.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions workload_identity must override present=false N/A",
+      );
+    }
+    if (rActionsPartial.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions WI must not unlock PASS: ${JSON.stringify(rActionsPartial.summary)}`,
+      );
+    }
+    if (
+      rActionsPartial.signals.workloadIdentity.refs.some((r) =>
+        r.includes(".github/actions/identity/action.yml"),
+      )
+    ) {
+      throw new Error(
+        `.github/actions must not be a control-evidence ref: ${JSON.stringify(rActionsPartial.signals.workloadIdentity.refs)}`,
+      );
+    }
+
+    const outActionsFail = join(root, "o-actions-fail");
+    mkdirSync(join(outActionsFail, "imports", "workload-identity-runtimes"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outActionsFail,
+        "imports",
+        "workload-identity-runtimes",
+        "coverage.json",
+      ),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        selfHostedModelRuntimesPresent: false,
+        staticSharedKeysInRuntimeInventory: 2,
+      }),
+    );
+    const rActionsFail = await run(tActions, outActionsFail);
+    if (
+      rActionsFail.summary.statusHint !== "fail" ||
+      rActionsFail.summary.authnR2Satisfied !== false
+    ) {
+      throw new Error(
+        `.github/actions WI + static keys should fail: ${JSON.stringify(rActionsFail.summary)}`,
+      );
+    }
+
+    const outActionsEligible = join(root, "o-actions-eligible");
+    mkdirSync(
+      join(outActionsEligible, "imports", "workload-identity-runtimes"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(
+        outActionsEligible,
+        "imports",
+        "workload-identity-runtimes",
+        "coverage.json",
+      ),
+      JSON.stringify(actionsGood),
+    );
+    const rActionsEligible = await run(t2, outActionsEligible);
+    if (
+      rActionsEligible.summary.statusHint !== "pass" ||
+      rActionsEligible.summary.authnR2Satisfied !== true
+    ) {
+      throw new Error(
+        `eligible WI refs + metrics should pass: ${JSON.stringify(rActionsEligible.summary)}`,
+      );
+    }
+
     const tEmpty = join(root, "t-empty");
     mkdirSync(tEmpty, { recursive: true });
     const outNa = join(root, "ona");

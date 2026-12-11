@@ -273,6 +273,93 @@ async function main() {
       );
     }
 
+    // docs/ TTL overrides present=false N/A but cannot unlock PASS.
+    const tDocsTtl = join(root, "t-docs-ttl");
+    mkdirSync(join(tDocsTtl, "docs"), { recursive: true });
+    writeFileSync(join(tDocsTtl, "docs", "policy.md"), "token_ttl\n");
+    const docsGood = {
+      measuredAt: new Date().toISOString(),
+      agentToolCredentialsInProductionPromptsOrConfigPresent: false,
+      agentToolCredentialsWithTtlAtMost1hOrOwnedExceptionPct: 100,
+      longLivedStaticApiKeysInPromptsOrConfig: 0,
+    };
+    const outDocsPartial = join(root, "o-docs-partial");
+    mkdirSync(join(outDocsPartial, "imports", "short-lived-agent-tokens"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsPartial,
+        "imports",
+        "short-lived-agent-tokens",
+        "coverage.json",
+      ),
+      JSON.stringify(docsGood),
+    );
+    const rDocsPartial = await run(tDocsTtl, outDocsPartial);
+    if (rDocsPartial.summary.statusHint === "not_applicable") {
+      throw new Error("docs token_ttl must override present=false N/A");
+    }
+    if (rDocsPartial.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs token_ttl must not unlock PASS: ${JSON.stringify(rDocsPartial.summary)}`,
+      );
+    }
+    if (
+      rDocsPartial.signals.ttlPolicy.refs.some((r) =>
+        r.includes("docs/policy.md"),
+      )
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocsPartial.signals.ttlPolicy.refs)}`,
+      );
+    }
+
+    const outDocsFail = join(root, "o-docs-fail");
+    mkdirSync(join(outDocsFail, "imports", "short-lived-agent-tokens"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outDocsFail, "imports", "short-lived-agent-tokens", "coverage.json"),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        agentToolCredentialsInProductionPromptsOrConfigPresent: false,
+        longLivedStaticApiKeysInPromptsOrConfig: 3,
+      }),
+    );
+    const rDocsFail = await run(tDocsTtl, outDocsFail);
+    if (
+      rDocsFail.summary.statusHint !== "fail" ||
+      rDocsFail.summary.authnR1Satisfied !== false
+    ) {
+      throw new Error(
+        `docs token_ttl + static keys should fail: ${JSON.stringify(rDocsFail.summary)}`,
+      );
+    }
+
+    const outDocsEligible = join(root, "o-docs-eligible");
+    mkdirSync(join(outDocsEligible, "imports", "short-lived-agent-tokens"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        outDocsEligible,
+        "imports",
+        "short-lived-agent-tokens",
+        "coverage.json",
+      ),
+      JSON.stringify(docsGood),
+    );
+    const rDocsEligible = await run(t1, outDocsEligible);
+    if (
+      rDocsEligible.summary.statusHint !== "pass" ||
+      rDocsEligible.summary.authnR1Satisfied !== true
+    ) {
+      throw new Error(
+        `eligible TTL + metrics should pass: ${JSON.stringify(rDocsEligible.summary)}`,
+      );
+    }
+
     const outNa = join(root, "ona");
     mkdirSync(join(outNa, "imports", "short-lived-agent-tokens"), {
       recursive: true,
