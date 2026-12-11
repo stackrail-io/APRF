@@ -371,50 +371,73 @@ export const promptAbShadowEvalCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const abShadowRefs = collectRefs(
+    const abMatch = (path: string, text: string) =>
+      AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text);
+    const abScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text),
+      abMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const metricsRefs = collectRefs(
+    const abShadowRefs = collectRefs(ctx.targetPath, maxFiles, abMatch, 12);
+    const metricsMatch = (path: string, text: string) =>
+      (AB_SHADOW_RE.test(path) ||
+        AB_SHADOW_RE.test(text) ||
+        METRICS_RE.test(path)) &&
+      METRICS_RE.test(text);
+    const metricsScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (AB_SHADOW_RE.test(path) ||
-          AB_SHADOW_RE.test(text) ||
-          METRICS_RE.test(path)) &&
-        METRICS_RE.test(text),
+      metricsMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const metricsRefs = collectRefs(ctx.targetPath, maxFiles, metricsMatch, 12);
+    const nonInferiorityMatch = (path: string, text: string) =>
+      (AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text)) &&
+      NON_INFERIOR_RE.test(text);
+    const nonInferiorityScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      nonInferiorityMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const nonInferiorityRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text)) &&
-        NON_INFERIOR_RE.test(text),
+      nonInferiorityMatch,
       12,
+    );
+    const highTrafficMatch = (path: string, text: string) =>
+      HIGH_TRAFFIC_RE.test(path) ||
+      (PROMPT_PATH_RE.test(path) && HIGH_TRAFFIC_RE.test(text));
+    const highTrafficScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      highTrafficMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const highTrafficRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        HIGH_TRAFFIC_RE.test(path) ||
-        (PROMPT_PATH_RE.test(path) && HIGH_TRAFFIC_RE.test(text)),
+      highTrafficMatch,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildPromptAbShadowEvalReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      abShadow: { found: abShadowRefs.length > 0, refs: abShadowRefs },
-      metrics: { found: metricsRefs.length > 0, refs: metricsRefs },
+      abShadow: { found: abScope.length > 0, refs: abShadowRefs },
+      metrics: { found: metricsScope.length > 0, refs: metricsRefs },
       nonInferiority: {
-        found: nonInferiorityRefs.length > 0,
+        found: nonInferiorityScope.length > 0,
         refs: nonInferiorityRefs,
       },
       highTraffic: {
-        found: highTrafficRefs.length > 0,
+        found: highTrafficScope.length > 0,
         refs: highTrafficRefs,
       },
       promptSignals,

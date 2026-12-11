@@ -466,12 +466,16 @@ export const shortLivedAgentTokensCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const ttlRefs = collectRefs(
+    const ttlMatch = (path: string, text: string) =>
+      TTL_RE.test(path) || TTL_RE.test(text);
+    const ttlScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TTL_RE.test(path) || TTL_RE.test(text),
+      ttlMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const ttlRefs = collectRefs(ctx.targetPath, maxFiles, ttlMatch, 10);
     const credMatch = (path: string, text: string) =>
       AGENT_CRED_RE.test(path) || AGENT_CRED_RE.test(text);
     const credScope = collectRefs(
@@ -482,29 +486,42 @@ export const shortLivedAgentTokensCollector: Collector = {
       isSkippedScanRelPath,
     );
     const credRefs = collectRefs(ctx.targetPath, maxFiles, credMatch, 10);
+    const promptSecretMatch = (path: string, text: string) =>
+      PROMPT_SECRET_RE.test(path) || PROMPT_SECRET_RE.test(text);
+    const promptSecretScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      promptSecretMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const promptSecretRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PROMPT_SECRET_RE.test(path) || PROMPT_SECRET_RE.test(text),
+      promptSecretMatch,
       10,
     );
-    const scanRefs = collectRefs(
+    const scanMatch = (path: string, text: string) =>
+      SCAN_RE.test(path) || SCAN_RE.test(text);
+    const scanScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SCAN_RE.test(path) || SCAN_RE.test(text),
+      scanMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const scanRefs = collectRefs(ctx.targetPath, maxFiles, scanMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildShortLivedAgentTokensReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      ttlPolicy: { found: ttlRefs.length > 0, refs: ttlRefs },
+      ttlPolicy: { found: ttlScope.length > 0, refs: ttlRefs },
       agentCreds: { found: credScope.length > 0, refs: credRefs },
       promptSecrets: {
-        found: promptSecretRefs.length > 0,
+        found: promptSecretScope.length > 0,
         refs: promptSecretRefs,
       },
-      secretScan: { found: scanRefs.length > 0, refs: scanRefs },
+      secretScan: { found: scanScope.length > 0, refs: scanRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

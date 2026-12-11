@@ -365,42 +365,62 @@ export const qualitySloAutoRollbackCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const aiReleaseSignals = detectAiReleaseSignals(ctx.targetPath, maxFiles);
 
-    const sloBurnRefs = collectRefs(
+    const sloBurnMatch = (path: string, text: string) =>
+      SLO_BURN_RE.test(path) || SLO_BURN_RE.test(text);
+    const sloBurnScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SLO_BURN_RE.test(path) || SLO_BURN_RE.test(text),
+      sloBurnMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const sloBurnRefs = collectRefs(ctx.targetPath, maxFiles, sloBurnMatch, 12);
+    const autoRollbackMatch = (path: string, text: string) =>
+      AUTO_ROLLBACK_RE.test(path) || AUTO_ROLLBACK_RE.test(text);
+    const autoRollbackScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      autoRollbackMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const autoRollbackRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        AUTO_ROLLBACK_RE.test(path) || AUTO_ROLLBACK_RE.test(text),
+      autoRollbackMatch,
       12,
     );
-    const pagePathRefs = collectRefs(
+    const pagePathMatch = (path: string, text: string) =>
+      PAGE_RE.test(path) || PAGE_RE.test(text);
+    const pagePathScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PAGE_RE.test(path) || PAGE_RE.test(text),
+      pagePathMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const testDrillRefs = collectRefs(
+    const pagePathRefs = collectRefs(ctx.targetPath, maxFiles, pagePathMatch, 12);
+    const testDrillMatch = (path: string, text: string) =>
+      TEST_DRILL_RE.test(path) || TEST_DRILL_RE.test(text);
+    const testDrillScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TEST_DRILL_RE.test(path) || TEST_DRILL_RE.test(text),
+      testDrillMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const testDrillRefs = collectRefs(ctx.targetPath, maxFiles, testDrillMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildQualitySloAutoRollbackReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      sloBurn: { found: sloBurnRefs.length > 0, refs: sloBurnRefs },
+      sloBurn: { found: sloBurnScope.length > 0, refs: sloBurnRefs },
       autoRollback: {
-        found: autoRollbackRefs.length > 0,
+        found: autoRollbackScope.length > 0,
         refs: autoRollbackRefs,
       },
-      pagePath: { found: pagePathRefs.length > 0, refs: pagePathRefs },
-      testDrill: { found: testDrillRefs.length > 0, refs: testDrillRefs },
+      pagePath: { found: pagePathScope.length > 0, refs: pagePathRefs },
+      testDrill: { found: testDrillScope.length > 0, refs: testDrillRefs },
       aiReleaseSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

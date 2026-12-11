@@ -296,27 +296,27 @@ export function buildPrecommitCiSecretScanReport(opts: {
       "No precommit-ci-secret-scan signals — SEC2-R1 remains not demonstrated until pre-commit + CI secret-scan evidence or an explicit N/A attest (applicationCodePromptsOrFixturesPresent=false) is imported.",
     );
   }
-  if (opts.preCommitSecretScan.found) {
+  if (opts.preCommitSecretScan.refs.length > 0) {
     notes.push(
       `Pre-commit secret-scan refs: ${opts.preCommitSecretScan.refs.slice(0, 3).join(", ")}`,
     );
   }
-  if (opts.ciSecretScan.found) {
+  if (opts.ciSecretScan.refs.length > 0) {
     notes.push(
       `CI secret-scan refs: ${opts.ciSecretScan.refs.slice(0, 3).join(", ")}`,
     );
   }
-  if (opts.scannerConfig.found) {
+  if (opts.scannerConfig.refs.length > 0) {
     notes.push(
       `Scanner-config refs: ${opts.scannerConfig.refs.slice(0, 3).join(", ")}; root config alone ≠ PASS — still need pre-commit + CI + green scan import.`,
     );
   }
-  if (opts.promptFixtureCoverage.found) {
+  if (opts.promptFixtureCoverage.refs.length > 0) {
     notes.push(
       `Prompt/fixture coverage refs: ${opts.promptFixtureCoverage.refs.slice(0, 3).join(", ")}; path/text hints alone do not prove disposition — import secretScanCoversPromptsAndFixtures.`,
     );
   }
-  if (opts.blocking.found) {
+  if (opts.blocking.refs.length > 0) {
     notes.push(
       `Blocking refs: ${opts.blocking.refs.slice(0, 3).join(", ")}; blocking wording alone ≠ PASS without import.`,
     );
@@ -337,10 +337,11 @@ export function buildPrecommitCiSecretScanReport(opts: {
     IMPORT_MAX_AGE_DAYS,
   );
   const preCommitPresent =
-    opts.preCommitSecretScan.found ||
+    opts.preCommitSecretScan.refs.length > 0 ||
     opts.imported.preCommitSecretScanConfigured === true;
   const ciPresent =
-    opts.ciSecretScan.found || opts.imported.ciSecretScanConfigured === true;
+    opts.ciSecretScan.refs.length > 0 ||
+    opts.imported.ciSecretScanConfigured === true;
 
   const coversOk =
     opts.imported.secretScanCoversPromptsAndFixtures === true;
@@ -360,9 +361,9 @@ export function buildPrecommitCiSecretScanReport(opts: {
     opts.imported.found &&
     !naCandidate &&
     ((opts.imported.preCommitSecretScanConfigured === false &&
-      !opts.preCommitSecretScan.found) ||
+      opts.preCommitSecretScan.refs.length === 0) ||
       (opts.imported.ciSecretScanConfigured === false &&
-        !opts.ciSecretScan.found) ||
+        opts.ciSecretScan.refs.length === 0) ||
       opts.imported.secretScanCoversPromptsAndFixtures === false ||
       opts.imported.blocksOnHighConfidenceSecrets === false ||
       opts.imported.lastGreenMainBranchOrPrMergeScanWithin7Days === false);

@@ -338,42 +338,61 @@ export const promptLintCiCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const lintConfigRefs = collectRefs(
+    const lintMatch = (path: string, text: string) =>
+      LINT_RE.test(path) || LINT_RE.test(text);
+    const lintScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => LINT_RE.test(path) || LINT_RE.test(text),
+      lintMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const ruleRefs = collectRefs(
+    const lintConfigRefs = collectRefs(ctx.targetPath, maxFiles, lintMatch, 12);
+    const ruleMatch = (path: string, text: string) =>
+      (LINT_RE.test(path) || LINT_RE.test(text) || RULE_RE.test(path)) &&
+      RULE_RE.test(text);
+    const ruleScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (LINT_RE.test(path) || LINT_RE.test(text) || RULE_RE.test(path)) &&
-        RULE_RE.test(text),
+      ruleMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const blockingRefs = collectRefs(
+    const ruleRefs = collectRefs(ctx.targetPath, maxFiles, ruleMatch, 12);
+    const blockingMatch = (path: string, text: string) =>
+      (LINT_RE.test(path) || LINT_RE.test(text)) && BLOCK_RE.test(text);
+    const blockingScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (LINT_RE.test(path) || LINT_RE.test(text)) && BLOCK_RE.test(text),
+      blockingMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const blockingRefs = collectRefs(ctx.targetPath, maxFiles, blockingMatch, 12);
+    const failExampleMatch = (path: string, text: string) =>
+      FAIL_EXAMPLE_RE.test(path) || FAIL_EXAMPLE_RE.test(text);
+    const failExampleScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      failExampleMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const failExampleRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => FAIL_EXAMPLE_RE.test(path) || FAIL_EXAMPLE_RE.test(text),
+      failExampleMatch,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildPromptLintCiReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      lintConfig: { found: lintConfigRefs.length > 0, refs: lintConfigRefs },
-      rules: { found: ruleRefs.length > 0, refs: ruleRefs },
-      blocking: { found: blockingRefs.length > 0, refs: blockingRefs },
+      lintConfig: { found: lintScope.length > 0, refs: lintConfigRefs },
+      rules: { found: ruleScope.length > 0, refs: ruleRefs },
+      blocking: { found: blockingScope.length > 0, refs: blockingRefs },
       failExample: {
-        found: failExampleRefs.length > 0,
+        found: failExampleScope.length > 0,
         refs: failExampleRefs,
       },
       promptSignals,

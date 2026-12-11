@@ -430,32 +430,44 @@ export const workloadIdentityRuntimesCollector: Collector = {
       isSkippedScanRelPath,
     );
     const runtimeRefs = collectRefs(ctx.targetPath, maxFiles, runtimeMatch, 10);
-    const wiRefs = collectRefs(
+    const wiMatch = (path: string, text: string) =>
+      WORKLOAD_ID_RE.test(path) || WORKLOAD_ID_RE.test(text);
+    const wiScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => WORKLOAD_ID_RE.test(path) || WORKLOAD_ID_RE.test(text),
+      wiMatch,
       10,
+      isSkippedScanRelPath,
     );
-    const staticRefs = collectRefs(
+    const wiRefs = collectRefs(ctx.targetPath, maxFiles, wiMatch, 10);
+    const staticMatch = (path: string, text: string) =>
+      STATIC_KEY_RE.test(path) || STATIC_KEY_RE.test(text);
+    const staticScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => STATIC_KEY_RE.test(path) || STATIC_KEY_RE.test(text),
+      staticMatch,
       8,
+      isSkippedScanRelPath,
     );
-    const traceRefs = collectRefs(
+    const staticRefs = collectRefs(ctx.targetPath, maxFiles, staticMatch, 8);
+    const traceMatch = (path: string, text: string) =>
+      TRACE_RE.test(path) || TRACE_RE.test(text);
+    const traceScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TRACE_RE.test(path) || TRACE_RE.test(text),
+      traceMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const traceRefs = collectRefs(ctx.targetPath, maxFiles, traceMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildWorkloadIdentityRuntimesReport({
       assessedAt: ctx.assessedAt.toISOString(),
       runtimes: { found: runtimeScope.length > 0, refs: runtimeRefs },
-      workloadIdentity: { found: wiRefs.length > 0, refs: wiRefs },
-      staticKeys: { found: staticRefs.length > 0, refs: staticRefs },
-      traces: { found: traceRefs.length > 0, refs: traceRefs },
+      workloadIdentity: { found: wiScope.length > 0, refs: wiRefs },
+      staticKeys: { found: staticScope.length > 0, refs: staticRefs },
+      traces: { found: traceScope.length > 0, refs: traceRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

@@ -346,44 +346,62 @@ export const promptTemplateHygieneCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const templateRefs = collectRefs(
+    const templateMatch = (path: string, text: string) =>
+      PROMPT_PATH_RE.test(path) ||
+      INVENTORY_RE.test(path) ||
+      INVENTORY_RE.test(text) ||
+      /\bprompt[\s_-]*template\b/i.test(text);
+    const templateScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        PROMPT_PATH_RE.test(path) ||
-        INVENTORY_RE.test(path) ||
-        INVENTORY_RE.test(text) ||
-        /\bprompt[\s_-]*template\b/i.test(text),
+      templateMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const paramRefs = collectRefs(
+    const templateRefs = collectRefs(ctx.targetPath, maxFiles, templateMatch, 12);
+    const paramMatch = (path: string, text: string) =>
+      (PROMPT_PATH_RE.test(path) || PARAM_RE.test(path)) && PARAM_RE.test(text);
+    const paramScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROMPT_PATH_RE.test(path) || PARAM_RE.test(path)) &&
-        PARAM_RE.test(text),
+      paramMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const paramRefs = collectRefs(ctx.targetPath, maxFiles, paramMatch, 12);
+    const secretScanMatch = (path: string, text: string) =>
+      SECRET_SCAN_RE.test(path) || SECRET_SCAN_RE.test(text);
+    const secretScanScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      secretScanMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const secretScanRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SECRET_SCAN_RE.test(path) || SECRET_SCAN_RE.test(text),
+      secretScanMatch,
       12,
     );
-    const piiScanRefs = collectRefs(
+    const piiScanMatch = (path: string, text: string) =>
+      PII_SCAN_RE.test(path) || PII_SCAN_RE.test(text);
+    const piiScanScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PII_SCAN_RE.test(path) || PII_SCAN_RE.test(text),
+      piiScanMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const piiScanRefs = collectRefs(ctx.targetPath, maxFiles, piiScanMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildPromptTemplateHygieneReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      templates: { found: templateRefs.length > 0, refs: templateRefs },
-      parameterization: { found: paramRefs.length > 0, refs: paramRefs },
-      secretScan: { found: secretScanRefs.length > 0, refs: secretScanRefs },
-      piiScan: { found: piiScanRefs.length > 0, refs: piiScanRefs },
+      templates: { found: templateScope.length > 0, refs: templateRefs },
+      parameterization: { found: paramScope.length > 0, refs: paramRefs },
+      secretScan: { found: secretScanScope.length > 0, refs: secretScanRefs },
+      piiScan: { found: piiScanScope.length > 0, refs: piiScanRefs },
       promptSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),
