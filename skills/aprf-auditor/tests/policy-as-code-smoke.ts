@@ -177,6 +177,104 @@ async function main() {
       );
     }
 
+    const coveragePass = {
+      measuredAt: new Date().toISOString(),
+      toolOrModelAccessControlPresent: false,
+      toolAndModelAccessRulesAsCode: true,
+      ciOrAdmissionEnforcementPresent: true,
+      lastFailingToPassingPolicyChangeShowsDenyWithin90Days: true,
+    };
+
+    const outRepoNa = join(root, "out-repo-na");
+    mkdirSync(join(outRepoNa, "imports", "policy-as-code"), { recursive: true });
+    writeFileSync(
+      join(outRepoNa, "imports", "policy-as-code", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outRepoNa);
+    const rRepoNa = await run(target, outRepoNa);
+    if (
+      rRepoNa.summary.statusHint !== "pass" ||
+      rRepoNa.summary.authzR1Satisfied !== true
+    ) {
+      throw new Error(
+        `in-repo tool/model access + present=false + metrics should pass: ${JSON.stringify(rRepoNa.summary)}`,
+      );
+    }
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "authz.md"),
+      "tool_access policy for model_permission allow/deny\n",
+      "utf8",
+    );
+    const outDocs = join(root, "out-docs");
+    mkdirSync(join(outDocs, "imports", "policy-as-code"), { recursive: true });
+    writeFileSync(
+      join(outDocs, "imports", "policy-as-code", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outDocs);
+    const rDocs = await run(tDocs, outDocs);
+    if (rDocs.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocs.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+    if (
+      rDocs.signals.toolModelAccess.refs.some((r) => r.includes("docs/authz.md"))
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocs.signals.toolModelAccess.refs)}`,
+      );
+    }
+
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "policy"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "policy", "action.yml"),
+      "tool_access policy\n",
+      "utf8",
+    );
+    const outActions = join(root, "out-actions");
+    mkdirSync(join(outActions, "imports", "policy-as-code"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "policy-as-code", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outActions);
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions tool_access must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
+      );
+    }
+    if (
+      rActions.signals.toolModelAccess.refs.some((r) =>
+        r.includes(".github/actions/policy/action.yml"),
+      )
+    ) {
+      throw new Error(
+        `.github/actions must not be a control-evidence ref: ${JSON.stringify(rActions.signals.toolModelAccess.refs)}`,
+      );
+    }
+
     console.log("aprf-auditor policy-as-code smoke OK");
   } finally {
     for (const d of dirs) {
