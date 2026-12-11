@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -89,6 +90,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -97,7 +99,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -348,11 +350,16 @@ export const sensitiveDocAbacCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
-    const classRefs = collectRefs(
+    const classMatch = (p: string, t: string) =>
+      CLASS_INVENTORY_RE.test(p) || CLASS_INVENTORY_RE.test(t);
+    const classScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (p, t) => CLASS_INVENTORY_RE.test(p) || CLASS_INVENTORY_RE.test(t),
+      classMatch,
+      16,
+      isSkippedScanRelPath,
     );
+    const classRefs = collectRefs(ctx.targetPath, maxFiles, classMatch);
     const abacRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -371,7 +378,7 @@ export const sensitiveDocAbacCollector: Collector = {
 
     const report = buildSensitiveDocAbacReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      classInventory: { found: classRefs.length > 0, refs: classRefs },
+      classInventory: { found: classScope.length > 0, refs: classRefs },
       abacPolicy: { found: abacRefs.length > 0, refs: abacRefs },
       denyTests: { found: denyRefs.length > 0, refs: denyRefs },
       imported,

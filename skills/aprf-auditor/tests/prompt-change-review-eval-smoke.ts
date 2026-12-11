@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "prompt-release.md"),
+      join(t2, "policies", "prompt-release.md"),
       "prompt release requires review_id and eval pass artifact\nblock promote without both\nfail closed\n",
     );
     const out2 = join(root, "o2");

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inc-r2-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "postmortem-template.md"),
+      join(t1, "policies", "postmortem-template.md"),
       "Post-incident review with APRF pillar tracked action mapping\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -82,9 +82,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "after-action.md"),
+      join(t3, "policies", "after-action.md"),
       "After-action report for AI incident\n",
     );
     const out3 = join(root, "o3");
@@ -123,9 +123,9 @@ async function main() {
     }
 
     const t5 = join(root, "t5");
-    mkdirSync(join(t5, "docs"), { recursive: true });
+    mkdirSync(join(t5, "policies"), { recursive: true });
     writeFileSync(
-      join(t5, "docs", "postmortem.md"),
+      join(t5, "policies", "postmortem.md"),
       "Post-incident review with APRF pillar action\n",
     );
     const out5 = join(root, "o5");

@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-inf-m4-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "gpu-cluster.md"),
+      join(t1, "policies", "gpu-cluster.md"),
       "shared_gpu multi_tenant_inference nvidia_mig\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -127,13 +127,13 @@ async function main() {
 
     // Isolation + test docs alone must not block present=false N/A.
     const tIsoTest = join(root, "t-iso-test");
-    mkdirSync(join(tIsoTest, "docs"), { recursive: true });
+    mkdirSync(join(tIsoTest, "policies"), { recursive: true });
     writeFileSync(
-      join(tIsoTest, "docs", "gpu-isolation.md"),
+      join(tIsoTest, "policies", "gpu-isolation.md"),
       "gpu_isolation tenant_qos resource_quotas\n",
     );
     writeFileSync(
-      join(tIsoTest, "docs", "capacity-test.md"),
+      join(tIsoTest, "policies", "capacity-test.md"),
       "capacity_test isolation_test\n",
     );
     const outIsoTest = join(root, "o-iso-test");

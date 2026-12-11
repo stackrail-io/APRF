@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -99,6 +100,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -107,7 +109,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -124,6 +126,7 @@ function detectPromptSignals(targetPath: string, maxFiles: number): boolean {
         PROMPT_PATH_RE.test(path) ||
         /\b(system[\s_-]*prompt|prompt[\s_-]*template)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -318,49 +321,72 @@ export const promptRollbackCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
+    const procedureMatch = (path: string, text: string) =>
+      PROCEDURE_RE.test(path) || PROCEDURE_RE.test(text);
+    const procedureScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      procedureMatch,
+      12,
+      isSkippedScanRelPath,
+    );
     const procedureRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PROCEDURE_RE.test(path) || PROCEDURE_RE.test(text),
+      procedureMatch,
       12,
     );
-    const rtoRefs = collectRefs(
+    const rtoMatch = (path: string, text: string) =>
+      (PROCEDURE_RE.test(path) ||
+        PROCEDURE_RE.test(text) ||
+        PROMPT_PATH_RE.test(path)) &&
+      RTO_RE.test(text);
+    const rtoScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROCEDURE_RE.test(path) ||
-          PROCEDURE_RE.test(text) ||
-          PROMPT_PATH_RE.test(path)) &&
-        RTO_RE.test(text),
+      rtoMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const rtoRefs = collectRefs(ctx.targetPath, maxFiles, rtoMatch, 12);
+    const noFullRedeployMatch = (path: string, text: string) =>
+      (PROCEDURE_RE.test(path) || PROCEDURE_RE.test(text)) &&
+      NO_REDEPLOY_RE.test(text);
+    const noFullRedeployScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      noFullRedeployMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const noFullRedeployRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROCEDURE_RE.test(path) || PROCEDURE_RE.test(text)) &&
-        NO_REDEPLOY_RE.test(text),
+      noFullRedeployMatch,
       12,
     );
-    const drillRefs = collectRefs(
+    const drillMatch = (path: string, text: string) =>
+      (PROCEDURE_RE.test(path) || DRILL_RE.test(path) || DRILL_RE.test(text)) &&
+      (PROCEDURE_RE.test(text) || DRILL_RE.test(text));
+    const drillScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROCEDURE_RE.test(path) || DRILL_RE.test(path) || DRILL_RE.test(text)) &&
-        (PROCEDURE_RE.test(text) || DRILL_RE.test(text)),
+      drillMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const drillRefs = collectRefs(ctx.targetPath, maxFiles, drillMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildPromptRollbackReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      procedure: { found: procedureRefs.length > 0, refs: procedureRefs },
-      rto: { found: rtoRefs.length > 0, refs: rtoRefs },
+      procedure: { found: procedureScope.length > 0, refs: procedureRefs },
+      rto: { found: rtoScope.length > 0, refs: rtoRefs },
       noFullRedeploy: {
-        found: noFullRedeployRefs.length > 0,
+        found: noFullRedeployScope.length > 0,
         refs: noFullRedeployRefs,
       },
-      drill: { found: drillRefs.length > 0, refs: drillRefs },
+      drill: { found: drillScope.length > 0, refs: drillRefs },
       promptSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

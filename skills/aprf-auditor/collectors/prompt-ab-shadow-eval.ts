@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -103,6 +104,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -111,7 +113,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -128,6 +130,7 @@ function detectPromptSignals(targetPath: string, maxFiles: number): boolean {
         PROMPT_PATH_RE.test(path) ||
         /\b(system[\s_-]*prompt|prompt[\s_-]*template)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -368,50 +371,73 @@ export const promptAbShadowEvalCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const abShadowRefs = collectRefs(
+    const abMatch = (path: string, text: string) =>
+      AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text);
+    const abScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text),
+      abMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const metricsRefs = collectRefs(
+    const abShadowRefs = collectRefs(ctx.targetPath, maxFiles, abMatch, 12);
+    const metricsMatch = (path: string, text: string) =>
+      (AB_SHADOW_RE.test(path) ||
+        AB_SHADOW_RE.test(text) ||
+        METRICS_RE.test(path)) &&
+      METRICS_RE.test(text);
+    const metricsScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (AB_SHADOW_RE.test(path) ||
-          AB_SHADOW_RE.test(text) ||
-          METRICS_RE.test(path)) &&
-        METRICS_RE.test(text),
+      metricsMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const metricsRefs = collectRefs(ctx.targetPath, maxFiles, metricsMatch, 12);
+    const nonInferiorityMatch = (path: string, text: string) =>
+      (AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text)) &&
+      NON_INFERIOR_RE.test(text);
+    const nonInferiorityScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      nonInferiorityMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const nonInferiorityRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (AB_SHADOW_RE.test(path) || AB_SHADOW_RE.test(text)) &&
-        NON_INFERIOR_RE.test(text),
+      nonInferiorityMatch,
       12,
+    );
+    const highTrafficMatch = (path: string, text: string) =>
+      HIGH_TRAFFIC_RE.test(path) ||
+      (PROMPT_PATH_RE.test(path) && HIGH_TRAFFIC_RE.test(text));
+    const highTrafficScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      highTrafficMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const highTrafficRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        HIGH_TRAFFIC_RE.test(path) ||
-        (PROMPT_PATH_RE.test(path) && HIGH_TRAFFIC_RE.test(text)),
+      highTrafficMatch,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildPromptAbShadowEvalReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      abShadow: { found: abShadowRefs.length > 0, refs: abShadowRefs },
-      metrics: { found: metricsRefs.length > 0, refs: metricsRefs },
+      abShadow: { found: abScope.length > 0, refs: abShadowRefs },
+      metrics: { found: metricsScope.length > 0, refs: metricsRefs },
       nonInferiority: {
-        found: nonInferiorityRefs.length > 0,
+        found: nonInferiorityScope.length > 0,
         refs: nonInferiorityRefs,
       },
       highTraffic: {
-        found: highTrafficRefs.length > 0,
+        found: highTrafficScope.length > 0,
         refs: highTrafficRefs,
       },
       promptSignals,

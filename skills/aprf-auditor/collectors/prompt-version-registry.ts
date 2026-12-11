@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -94,6 +95,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -114,7 +116,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -133,6 +135,7 @@ function detectPromptSignals(targetPath: string, maxFiles: number): boolean {
           text,
         ),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -319,35 +322,45 @@ export const promptVersionRegistryCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const registryRefs = collectRefs(
+    const registryMatch = (path: string, text: string) =>
+      REGISTRY_RE.test(path) || REGISTRY_RE.test(text);
+    const registryScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => REGISTRY_RE.test(path) || REGISTRY_RE.test(text),
+      registryMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const versionRefs = collectRefs(
+    const registryRefs = collectRefs(ctx.targetPath, maxFiles, registryMatch, 12);
+    const versionMatch = (path: string, text: string) =>
+      (PROMPT_PATH_RE.test(path) || VERSION_RE.test(path)) &&
+      (VERSION_RE.test(text) || VERSION_RE.test(path));
+    const versionScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROMPT_PATH_RE.test(path) || VERSION_RE.test(path)) &&
-        (VERSION_RE.test(text) || VERSION_RE.test(path)),
+      versionMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const ownerRefs = collectRefs(
+    const versionRefs = collectRefs(ctx.targetPath, maxFiles, versionMatch, 12);
+    const ownerMatch = (path: string, text: string) =>
+      (PROMPT_PATH_RE.test(path) || REGISTRY_RE.test(path)) &&
+      (OWNER_RE.test(text) || OWNER_RE.test(path));
+    const ownerScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (PROMPT_PATH_RE.test(path) || REGISTRY_RE.test(path)) &&
-        (OWNER_RE.test(text) || OWNER_RE.test(path)),
+      ownerMatch,
       12,
+      isSkippedScanRelPath,
     );
+    const ownerRefs = collectRefs(ctx.targetPath, maxFiles, ownerMatch, 12);
 
     const imported = loadImported(ctx);
     const report = buildPromptVersionRegistryReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      registry: { found: registryRefs.length > 0, refs: registryRefs },
-      versioned: { found: versionRefs.length > 0, refs: versionRefs },
-      owners: { found: ownerRefs.length > 0, refs: ownerRefs },
+      registry: { found: registryScope.length > 0, refs: registryRefs },
+      versioned: { found: versionScope.length > 0, refs: versionRefs },
+      owners: { found: ownerScope.length > 0, refs: ownerRefs },
       promptSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

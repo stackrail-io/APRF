@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "prompt-template-inventory.md"),
+      join(t2, "policies", "prompt-template-inventory.md"),
       "prompt template inventory\nparameterized slots\nno hardcoded secrets in prompts\ncustomer pii in prompt scan clean\n",
     );
     const out2 = join(root, "o2");

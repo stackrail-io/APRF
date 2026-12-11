@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -99,6 +100,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -107,7 +109,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -124,6 +126,7 @@ function detectPromptSignals(targetPath: string, maxFiles: number): boolean {
         PROMPT_PATH_RE.test(path) ||
         /\b(system[\s_-]*prompt|prompt[\s_-]*template)\b/i.test(text),
       5,
+      isSkippedScanRelPath,
     ).length > 0
   );
 }
@@ -330,40 +333,60 @@ export const promptChangeReviewEvalCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const promptSignals = detectPromptSignals(ctx.targetPath, maxFiles);
 
-    const releaseRefs = collectRefs(
+    const releaseMatch = (path: string, text: string) =>
+      RELEASE_RE.test(path) || RELEASE_RE.test(text);
+    const releaseScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => RELEASE_RE.test(path) || RELEASE_RE.test(text),
+      releaseMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const reviewRefs = collectRefs(
+    const releaseRefs = collectRefs(ctx.targetPath, maxFiles, releaseMatch, 12);
+    const reviewMatch = (path: string, text: string) =>
+      REVIEW_RE.test(path) || REVIEW_RE.test(text);
+    const reviewScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => REVIEW_RE.test(path) || REVIEW_RE.test(text),
+      reviewMatch,
       12,
+      isSkippedScanRelPath,
     );
-    const evalLinkRefs = collectRefs(
+    const reviewRefs = collectRefs(ctx.targetPath, maxFiles, reviewMatch, 12);
+    const evalLinkMatch = (path: string, text: string) =>
+      EVAL_LINK_RE.test(path) || EVAL_LINK_RE.test(text);
+    const evalLinkScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => EVAL_LINK_RE.test(path) || EVAL_LINK_RE.test(text),
+      evalLinkMatch,
       12,
+      isSkippedScanRelPath,
+    );
+    const evalLinkRefs = collectRefs(ctx.targetPath, maxFiles, evalLinkMatch, 12);
+    const blockGateMatch = (path: string, text: string) =>
+      (RELEASE_RE.test(path) || RELEASE_RE.test(text) || BLOCK_RE.test(path)) &&
+      (BLOCK_RE.test(text) || BLOCK_RE.test(path));
+    const blockGateScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      blockGateMatch,
+      12,
+      isSkippedScanRelPath,
     );
     const blockGateRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (RELEASE_RE.test(path) || RELEASE_RE.test(text) || BLOCK_RE.test(path)) &&
-        (BLOCK_RE.test(text) || BLOCK_RE.test(path)),
+      blockGateMatch,
       12,
     );
 
     const imported = loadImported(ctx);
     const report = buildPromptChangeReviewEvalReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      release: { found: releaseRefs.length > 0, refs: releaseRefs },
-      review: { found: reviewRefs.length > 0, refs: reviewRefs },
-      evalLink: { found: evalLinkRefs.length > 0, refs: evalLinkRefs },
-      blockGate: { found: blockGateRefs.length > 0, refs: blockGateRefs },
+      release: { found: releaseScope.length > 0, refs: releaseRefs },
+      review: { found: reviewScope.length > 0, refs: reviewRefs },
+      evalLink: { found: evalLinkScope.length > 0, refs: evalLinkRefs },
+      blockGate: { found: blockGateScope.length > 0, refs: blockGateRefs },
       promptSignals,
       imported,
       walkTruncated: walkTruncatedSinceCap(),

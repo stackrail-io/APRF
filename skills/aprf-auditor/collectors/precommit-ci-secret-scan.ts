@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -105,6 +106,7 @@ function importDir(ctx: CollectorContext): string {
 function collectScanRefs(
   targetPath: string,
   maxFiles: number,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): {
   preCommit: string[];
   ci: string[];
@@ -146,7 +148,7 @@ function collectScanRefs(
 
   for (const f of all) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     const hasScanner = SCANNER_RE.test(r) || SCANNER_RE.test(text);
     const isScannerConfigFile = SCANNER_CONFIG_FILE_RE.test(r);
@@ -294,27 +296,27 @@ export function buildPrecommitCiSecretScanReport(opts: {
       "No precommit-ci-secret-scan signals — SEC2-R1 remains not demonstrated until pre-commit + CI secret-scan evidence or an explicit N/A attest (applicationCodePromptsOrFixturesPresent=false) is imported.",
     );
   }
-  if (opts.preCommitSecretScan.found) {
+  if (opts.preCommitSecretScan.refs.length > 0) {
     notes.push(
       `Pre-commit secret-scan refs: ${opts.preCommitSecretScan.refs.slice(0, 3).join(", ")}`,
     );
   }
-  if (opts.ciSecretScan.found) {
+  if (opts.ciSecretScan.refs.length > 0) {
     notes.push(
       `CI secret-scan refs: ${opts.ciSecretScan.refs.slice(0, 3).join(", ")}`,
     );
   }
-  if (opts.scannerConfig.found) {
+  if (opts.scannerConfig.refs.length > 0) {
     notes.push(
       `Scanner-config refs: ${opts.scannerConfig.refs.slice(0, 3).join(", ")}; root config alone ≠ PASS — still need pre-commit + CI + green scan import.`,
     );
   }
-  if (opts.promptFixtureCoverage.found) {
+  if (opts.promptFixtureCoverage.refs.length > 0) {
     notes.push(
       `Prompt/fixture coverage refs: ${opts.promptFixtureCoverage.refs.slice(0, 3).join(", ")}; path/text hints alone do not prove disposition — import secretScanCoversPromptsAndFixtures.`,
     );
   }
-  if (opts.blocking.found) {
+  if (opts.blocking.refs.length > 0) {
     notes.push(
       `Blocking refs: ${opts.blocking.refs.slice(0, 3).join(", ")}; blocking wording alone ≠ PASS without import.`,
     );
@@ -335,10 +337,11 @@ export function buildPrecommitCiSecretScanReport(opts: {
     IMPORT_MAX_AGE_DAYS,
   );
   const preCommitPresent =
-    opts.preCommitSecretScan.found ||
+    opts.preCommitSecretScan.refs.length > 0 ||
     opts.imported.preCommitSecretScanConfigured === true;
   const ciPresent =
-    opts.ciSecretScan.found || opts.imported.ciSecretScanConfigured === true;
+    opts.ciSecretScan.refs.length > 0 ||
+    opts.imported.ciSecretScanConfigured === true;
 
   const coversOk =
     opts.imported.secretScanCoversPromptsAndFixtures === true;
@@ -358,9 +361,9 @@ export function buildPrecommitCiSecretScanReport(opts: {
     opts.imported.found &&
     !naCandidate &&
     ((opts.imported.preCommitSecretScanConfigured === false &&
-      !opts.preCommitSecretScan.found) ||
+      opts.preCommitSecretScan.refs.length === 0) ||
       (opts.imported.ciSecretScanConfigured === false &&
-        !opts.ciSecretScan.found) ||
+        opts.ciSecretScan.refs.length === 0) ||
       opts.imported.secretScanCoversPromptsAndFixtures === false ||
       opts.imported.blocksOnHighConfidenceSecrets === false ||
       opts.imported.lastGreenMainBranchOrPrMergeScanWithin7Days === false);
@@ -493,24 +496,29 @@ export const precommitCiSecretScanCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+    const scopeRefs = collectScanRefs(
+      ctx.targetPath,
+      maxFiles,
+      isSkippedScanRelPath,
+    );
     const refs = collectScanRefs(ctx.targetPath, maxFiles);
     const imported = loadImported(ctx);
     const report = buildPrecommitCiSecretScanReport({
       assessedAt: ctx.assessedAt.toISOString(),
       preCommitSecretScan: {
-        found: refs.preCommit.length > 0,
+        found: scopeRefs.preCommit.length > 0,
         refs: refs.preCommit,
       },
-      ciSecretScan: { found: refs.ci.length > 0, refs: refs.ci },
+      ciSecretScan: { found: scopeRefs.ci.length > 0, refs: refs.ci },
       scannerConfig: {
-        found: refs.scannerConfig.length > 0,
+        found: scopeRefs.scannerConfig.length > 0,
         refs: refs.scannerConfig,
       },
       promptFixtureCoverage: {
-        found: refs.promptFixture.length > 0,
+        found: scopeRefs.promptFixture.length > 0,
         refs: refs.promptFixture,
       },
-      blocking: { found: refs.blocking.length > 0, refs: refs.blocking },
+      blocking: { found: scopeRefs.blocking.length > 0, refs: refs.blocking },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

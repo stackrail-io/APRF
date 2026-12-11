@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -103,6 +104,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -122,7 +124,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -347,9 +349,14 @@ export function buildShortLivedAgentTokensReport(opts: {
   const scopePresent =
     opts.imported.agentToolCredentialsInProductionPromptsOrConfigPresent ===
     true;
-  // Metrics alone with present=null cannot unlock PASS — need in-repo signals
-  // or an explicit present=true attest.
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported static keys.
+  const controlEvidencePresent =
+    opts.ttlPolicy.refs.length > 0 ||
+    opts.agentCreds.refs.length > 0 ||
+    opts.promptSecrets.refs.length > 0 ||
+    opts.secretScan.refs.length > 0;
+  const surfaceOk = controlEvidencePresent || scopePresent;
 
   let statusHint: ShortLivedAgentTokensReport["summary"]["statusHint"];
   let authnR1Satisfied: boolean | null = null;
@@ -414,7 +421,7 @@ export function buildShortLivedAgentTokensReport(opts: {
     authnR1Satisfied = false;
     if (opts.imported.found && !surfaceOk) {
       notes.push(
-        "Import must set agentToolCredentialsInProductionPromptsOrConfigPresent=true (or discover in-repo TTL/scan signals) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        "Import must set agentToolCredentialsInProductionPromptsOrConfigPresent=true (or discover in-repo TTL/scan control-evidence refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
       );
     }
     if (opts.imported.found && !ttlOk) {
@@ -464,41 +471,62 @@ export const shortLivedAgentTokensCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const ttlRefs = collectRefs(
+    const ttlMatch = (path: string, text: string) =>
+      TTL_RE.test(path) || TTL_RE.test(text);
+    const ttlScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TTL_RE.test(path) || TTL_RE.test(text),
+      ttlMatch,
       10,
+      isSkippedScanRelPath,
     );
-    const credRefs = collectRefs(
+    const ttlRefs = collectRefs(ctx.targetPath, maxFiles, ttlMatch, 10);
+    const credMatch = (path: string, text: string) =>
+      AGENT_CRED_RE.test(path) || AGENT_CRED_RE.test(text);
+    const credScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => AGENT_CRED_RE.test(path) || AGENT_CRED_RE.test(text),
+      credMatch,
       10,
+      isSkippedScanRelPath,
+    );
+    const credRefs = collectRefs(ctx.targetPath, maxFiles, credMatch, 10);
+    const promptSecretMatch = (path: string, text: string) =>
+      PROMPT_SECRET_RE.test(path) || PROMPT_SECRET_RE.test(text);
+    const promptSecretScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      promptSecretMatch,
+      10,
+      isSkippedScanRelPath,
     );
     const promptSecretRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => PROMPT_SECRET_RE.test(path) || PROMPT_SECRET_RE.test(text),
+      promptSecretMatch,
       10,
     );
-    const scanRefs = collectRefs(
+    const scanMatch = (path: string, text: string) =>
+      SCAN_RE.test(path) || SCAN_RE.test(text);
+    const scanScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => SCAN_RE.test(path) || SCAN_RE.test(text),
+      scanMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const scanRefs = collectRefs(ctx.targetPath, maxFiles, scanMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildShortLivedAgentTokensReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      ttlPolicy: { found: ttlRefs.length > 0, refs: ttlRefs },
-      agentCreds: { found: credRefs.length > 0, refs: credRefs },
+      ttlPolicy: { found: ttlScope.length > 0, refs: ttlRefs },
+      agentCreds: { found: credScope.length > 0, refs: credRefs },
       promptSecrets: {
-        found: promptSecretRefs.length > 0,
+        found: promptSecretScope.length > 0,
         refs: promptSecretRefs,
       },
-      secretScan: { found: scanRefs.length > 0, refs: scanRefs },
+      secretScan: { found: scanScope.length > 0, refs: scanRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

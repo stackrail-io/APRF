@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -106,6 +107,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -114,7 +116,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -303,7 +305,14 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
     opts.imported.selfHostedModelRuntimesPresent === false &&
     !gateSignalsPresent;
   const scopePresent = opts.imported.selfHostedModelRuntimesPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Scope-only
+  // .github/actions hits still override N/A.
+  const controlEvidencePresent =
+    opts.runtimes.refs.length > 0 ||
+    opts.workloadIdentity.refs.length > 0 ||
+    opts.staticKeys.refs.length > 0 ||
+    opts.traces.refs.length > 0;
+  const surfaceOk = controlEvidencePresent || scopePresent;
 
   let statusHint: WorkloadIdentityRuntimesReport["summary"]["statusHint"];
   let authnR2Satisfied: boolean | null = null;
@@ -362,7 +371,7 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
     authnR2Satisfied = false;
     if (opts.imported.found && !surfaceOk) {
       pushGap(
-        "Confirm you operate self-hosted model runtimes (or keep in-repo runtime/workload-identity signals) — coverage metrics alone are not enough to pass.",
+        "Confirm you operate self-hosted model runtimes (or keep in-repo runtime/workload-identity control-evidence refs) — coverage metrics alone are not enough to pass.",
       );
     }
     if (opts.imported.found && !wiOk) {
@@ -418,38 +427,54 @@ export const workloadIdentityRuntimesCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const runtimeRefs = collectRefs(
+    const runtimeMatch = (path: string, text: string) =>
+      RUNTIME_RE.test(path) || RUNTIME_RE.test(text);
+    const runtimeScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => RUNTIME_RE.test(path) || RUNTIME_RE.test(text),
+      runtimeMatch,
       10,
+      isSkippedScanRelPath,
     );
-    const wiRefs = collectRefs(
+    const runtimeRefs = collectRefs(ctx.targetPath, maxFiles, runtimeMatch, 10);
+    const wiMatch = (path: string, text: string) =>
+      WORKLOAD_ID_RE.test(path) || WORKLOAD_ID_RE.test(text);
+    const wiScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => WORKLOAD_ID_RE.test(path) || WORKLOAD_ID_RE.test(text),
+      wiMatch,
       10,
+      isSkippedScanRelPath,
     );
-    const staticRefs = collectRefs(
+    const wiRefs = collectRefs(ctx.targetPath, maxFiles, wiMatch, 10);
+    const staticMatch = (path: string, text: string) =>
+      STATIC_KEY_RE.test(path) || STATIC_KEY_RE.test(text);
+    const staticScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => STATIC_KEY_RE.test(path) || STATIC_KEY_RE.test(text),
+      staticMatch,
       8,
+      isSkippedScanRelPath,
     );
-    const traceRefs = collectRefs(
+    const staticRefs = collectRefs(ctx.targetPath, maxFiles, staticMatch, 8);
+    const traceMatch = (path: string, text: string) =>
+      TRACE_RE.test(path) || TRACE_RE.test(text);
+    const traceScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => TRACE_RE.test(path) || TRACE_RE.test(text),
+      traceMatch,
       8,
+      isSkippedScanRelPath,
     );
+    const traceRefs = collectRefs(ctx.targetPath, maxFiles, traceMatch, 8);
 
     const imported = loadImported(ctx);
     const report = buildWorkloadIdentityRuntimesReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      runtimes: { found: runtimeRefs.length > 0, refs: runtimeRefs },
-      workloadIdentity: { found: wiRefs.length > 0, refs: wiRefs },
-      staticKeys: { found: staticRefs.length > 0, refs: staticRefs },
-      traces: { found: traceRefs.length > 0, refs: traceRefs },
+      runtimes: { found: runtimeScope.length > 0, refs: runtimeRefs },
+      workloadIdentity: { found: wiScope.length > 0, refs: wiRefs },
+      staticKeys: { found: staticScope.length > 0, refs: staticRefs },
+      traces: { found: traceScope.length > 0, refs: traceRefs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

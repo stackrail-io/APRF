@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -93,6 +94,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -101,7 +103,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -308,13 +310,21 @@ export const postIncidentAprfActionsCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
+    const postmortemMatch = (path: string, text: string) =>
+      POSTMORTEM_RE.test(path) ||
+      POSTMORTEM_RE.test(text) ||
+      (SEV_RE.test(text) && /incident/i.test(path + text));
+    const postmortemScope = collectRefs(
+      ctx.targetPath,
+      maxFiles,
+      postmortemMatch,
+      10,
+      isSkippedScanRelPath,
+    );
     const postmortem = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        POSTMORTEM_RE.test(path) ||
-        POSTMORTEM_RE.test(text) ||
-        (SEV_RE.test(text) && /incident/i.test(path + text)),
+      postmortemMatch,
       10,
     );
     const aprfAction = collectRefs(
@@ -331,7 +341,7 @@ export const postIncidentAprfActionsCollector: Collector = {
     const imported = loadImported(ctx);
     const report = buildPostIncidentAprfActionsReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      postmortem: { found: postmortem.length > 0, refs: postmortem },
+      postmortem: { found: postmortemScope.length > 0, refs: postmortem },
       aprfAction: { found: aprfAction.length > 0, refs: aprfAction },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
