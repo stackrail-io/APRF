@@ -59,9 +59,9 @@ async function main() {
     }
 
     const t2 = join(root, "t2");
-    mkdirSync(join(t2, "docs"), { recursive: true });
+    mkdirSync(join(t2, "policies"), { recursive: true });
     writeFileSync(
-      join(t2, "docs", "prompt-shadow-eval.md"),
+      join(t2, "policies", "prompt-shadow-eval.md"),
       "prompt shadow eval for high-traffic changes\npromotion criteria: non-inferiority on safety and quality\n",
     );
     const out2 = join(root, "o2");
@@ -109,8 +109,8 @@ async function main() {
     }
 
     const t4 = join(root, "t4");
-    mkdirSync(join(t4, "docs"), { recursive: true });
-    writeFileSync(join(t4, "docs", "readme.md"), "no prompts here\n");
+    mkdirSync(join(t4, "policies"), { recursive: true });
+    writeFileSync(join(t4, "policies", "readme.md"), "no prompts here\n");
     const out4 = join(root, "o4");
     mkdirSync(join(out4, "imports", "prompt-ab-shadow-eval"), {
       recursive: true,

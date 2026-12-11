@@ -121,9 +121,9 @@ async function main() {
     // Bare OPA mention + N/A + coverage (incl. weak policyAsCodePresent alias)
     // must not unlock AUTHZ-R1 PASS.
     const weak = join(root, "weak");
-    mkdirSync(join(weak, "docs"), { recursive: true });
+    mkdirSync(join(weak, "policies"), { recursive: true });
     writeFileSync(
-      join(weak, "docs", "infra.md"),
+      join(weak, "policies", "infra.md"),
       "We run OPA and conftest in some pipelines.\n",
       "utf8",
     );

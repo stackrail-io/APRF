@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -105,6 +106,7 @@ function importDir(ctx: CollectorContext): string {
 function collectScanRefs(
   targetPath: string,
   maxFiles: number,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): {
   preCommit: string[];
   ci: string[];
@@ -146,7 +148,7 @@ function collectScanRefs(
 
   for (const f of all) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     const hasScanner = SCANNER_RE.test(r) || SCANNER_RE.test(text);
     const isScannerConfigFile = SCANNER_CONFIG_FILE_RE.test(r);
@@ -493,24 +495,29 @@ export const precommitCiSecretScanCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+    const scopeRefs = collectScanRefs(
+      ctx.targetPath,
+      maxFiles,
+      isSkippedScanRelPath,
+    );
     const refs = collectScanRefs(ctx.targetPath, maxFiles);
     const imported = loadImported(ctx);
     const report = buildPrecommitCiSecretScanReport({
       assessedAt: ctx.assessedAt.toISOString(),
       preCommitSecretScan: {
-        found: refs.preCommit.length > 0,
+        found: scopeRefs.preCommit.length > 0,
         refs: refs.preCommit,
       },
-      ciSecretScan: { found: refs.ci.length > 0, refs: refs.ci },
+      ciSecretScan: { found: scopeRefs.ci.length > 0, refs: refs.ci },
       scannerConfig: {
-        found: refs.scannerConfig.length > 0,
+        found: scopeRefs.scannerConfig.length > 0,
         refs: refs.scannerConfig,
       },
       promptFixtureCoverage: {
-        found: refs.promptFixture.length > 0,
+        found: scopeRefs.promptFixture.length > 0,
         refs: refs.promptFixture,
       },
-      blocking: { found: refs.blocking.length > 0, refs: refs.blocking },
+      blocking: { found: scopeRefs.blocking.length > 0, refs: refs.blocking },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

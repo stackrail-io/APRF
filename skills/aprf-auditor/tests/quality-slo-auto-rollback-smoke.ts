@@ -83,9 +83,9 @@ async function main() {
     }
 
     const t3 = join(root, "t3");
-    mkdirSync(join(t3, "docs"), { recursive: true });
+    mkdirSync(join(t3, "policies"), { recursive: true });
     writeFileSync(
-      join(t3, "docs", "page-on-burn.md"),
+      join(t3, "policies", "page-on-burn.md"),
       "page on burn with runbook measured mtta\n",
     );
     const out3 = join(root, "o3");

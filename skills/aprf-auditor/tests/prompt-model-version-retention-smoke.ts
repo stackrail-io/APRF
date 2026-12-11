@@ -47,9 +47,9 @@ async function main() {
   try {
     // Signals without import → PARTIAL
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "version-retention.md"),
+      join(t1, "policies", "version-retention.md"),
       "version retention policy keep last 3 prior production versions\nprompt registry and model registry\n",
     );
     const r1 = await run(t1, join(root, "o1"));
@@ -256,13 +256,13 @@ async function main() {
     // Provider SDK import alone must not invent modelPins scope
     const t6 = join(root, "t6");
     mkdirSync(join(t6, "src"), { recursive: true });
-    mkdirSync(join(t6, "docs"), { recursive: true });
+    mkdirSync(join(t6, "policies"), { recursive: true });
     writeFileSync(
       join(t6, "src", "client.ts"),
       'import OpenAI from "openai";\n// system prompt template for chat\n',
     );
     writeFileSync(
-      join(t6, "docs", "version-retention.md"),
+      join(t6, "policies", "version-retention.md"),
       "version retention policy keep last 3 prior production versions\nprompt registry restore dry-run\n",
     );
     const out6 = join(root, "o6");

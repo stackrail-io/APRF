@@ -15,6 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -124,6 +125,7 @@ function looksLikeLogRedaction(text: string, path: string): boolean {
 function detectRedactionConfig(
   targetPath: string,
   maxFiles: number,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): { found: boolean; refs: string[] } {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -142,7 +144,7 @@ function detectRedactionConfig(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     if (
       /redact|scrub|mask.?secret|sensitive.?data/i.test(basename(f)) &&
       !/thinking/i.test(basename(f))
@@ -164,6 +166,7 @@ function detectRedactionConfig(
 function detectCanaryTests(
   targetPath: string,
   maxFiles: number,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): { found: boolean; refs: string[] } {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -172,7 +175,7 @@ function detectCanaryTests(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     if (!TEST_FILE_RE.test(f) && !CANARY_TEST_RE.test(r)) continue;
     const text = readText(f, 300_000);
     if (!text) continue;
@@ -482,14 +485,24 @@ export const secretRedactionCollector: Collector = {
   id: PLUGIN_ID,
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
+    const configScope = detectRedactionConfig(
+      ctx.targetPath,
+      maxFiles,
+      isSkippedScanRelPath,
+    );
     const config = detectRedactionConfig(ctx.targetPath, maxFiles);
+    const canaryScope = detectCanaryTests(
+      ctx.targetPath,
+      maxFiles,
+      isSkippedScanRelPath,
+    );
     const canary = detectCanaryTests(ctx.targetPath, maxFiles);
     const imported = loadImported(ctx);
 
     const report = buildSecretRedactionReport({
       assessedAt: ctx.assessedAt.toISOString(),
-      config,
-      canary,
+      config: { found: configScope.found, refs: config.refs },
+      canary: { found: canaryScope.found, refs: canary.refs },
       imported,
       walkTruncated: walkTruncatedSinceCap(),
     });

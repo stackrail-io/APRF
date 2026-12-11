@@ -45,9 +45,9 @@ async function main() {
   const root = mkdtempSync(join(tmpdir(), "aprf-authn-r1-"));
   try {
     const t1 = join(root, "t1");
-    mkdirSync(join(t1, "docs"), { recursive: true });
+    mkdirSync(join(t1, "policies"), { recursive: true });
     writeFileSync(
-      join(t1, "docs", "token-ttl.md"),
+      join(t1, "policies", "token-ttl.md"),
       "token_ttl short_lived_token policy for agent_credential access_token_lifetime\n",
     );
     const r1 = await run(t1, join(root, "o1"));

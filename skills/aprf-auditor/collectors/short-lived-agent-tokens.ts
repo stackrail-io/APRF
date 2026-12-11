@@ -17,6 +17,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
+  isSkippedControlEvidenceRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -103,6 +104,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -122,7 +124,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedScanRelPath(r)) continue;
+    if (skip(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -470,12 +472,16 @@ export const shortLivedAgentTokensCollector: Collector = {
       (path, text) => TTL_RE.test(path) || TTL_RE.test(text),
       10,
     );
-    const credRefs = collectRefs(
+    const credMatch = (path: string, text: string) =>
+      AGENT_CRED_RE.test(path) || AGENT_CRED_RE.test(text);
+    const credScope = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) => AGENT_CRED_RE.test(path) || AGENT_CRED_RE.test(text),
+      credMatch,
       10,
+      isSkippedScanRelPath,
     );
+    const credRefs = collectRefs(ctx.targetPath, maxFiles, credMatch, 10);
     const promptSecretRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
@@ -493,7 +499,7 @@ export const shortLivedAgentTokensCollector: Collector = {
     const report = buildShortLivedAgentTokensReport({
       assessedAt: ctx.assessedAt.toISOString(),
       ttlPolicy: { found: ttlRefs.length > 0, refs: ttlRefs },
-      agentCreds: { found: credRefs.length > 0, refs: credRefs },
+      agentCreds: { found: credScope.length > 0, refs: credRefs },
       promptSecrets: {
         found: promptSecretRefs.length > 0,
         refs: promptSecretRefs,

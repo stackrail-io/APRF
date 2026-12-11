@@ -120,9 +120,9 @@ async function main() {
 
     // Bare "confidential" / OPA mention must not override N/A + coverage → PASS.
     const weak = join(root, "weak");
-    mkdirSync(join(weak, "docs"), { recursive: true });
+    mkdirSync(join(weak, "policies"), { recursive: true });
     writeFileSync(
-      join(weak, "docs", "notes.md"),
+      join(weak, "policies", "notes.md"),
       "Keep confidential customer notes. We evaluate OPA elsewhere.\n",
       "utf8",
     );
