@@ -124,6 +124,26 @@ Sample tenant purge records completion time.
     throw new Error(`expected fail on SLA miss, got ${r3.summary.statusHint}`);
   }
 
+  const tExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-"));
+  mkdirSync(join(tExport, "src"), { recursive: true });
+  writeFileSync(
+    join(tExport, "src", "app.ts"),
+    `export function deletePdf(id: string) {\n  return id;\n}\nconst store = "in-memory vector store";\n`,
+    "utf8",
+  );
+  const outExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExport,
+    outputDir: outExport,
+  });
+  const rExport = readReport(outExport);
+  if (rExport.summary.statusHint === "partial") {
+    throw new Error(
+      `JS export / generic delete must not PARTIAL PRI-M2: ${JSON.stringify(rExport)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

@@ -547,6 +547,21 @@ def test_abort_on_spawn_depth():
     );
   }
 
+  {
+    const target = tmp("aprf-agn2-ex-t-");
+    mkdirSync(join(target, "examples", "agents"), { recursive: true });
+    writeFileSync(
+      join(target, "examples", "agents", "loop.py"),
+      "from langgraph.prebuilt import create_react_agent\nmax_iterations = 12\nspawn_subagent = True\n",
+      "utf8",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-ex-o-"));
+    assert(
+      r.summary.inScope !== true,
+      `examples/ must not put AGN-M2 in scope: ${JSON.stringify(r.summary)} refs=${JSON.stringify(r)}`,
+    );
+  }
+
   console.log("agent-loop-limits smoke OK");
 }
 

@@ -15,6 +15,7 @@ import type {
 import { ensureDir, listImportFiles, readText, redact, walkCap,
   walkTruncatedSinceCap,
   absentSurfaceStatus,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 } from "./lib/fs.ts";
 import { asNum, collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -298,24 +299,28 @@ export const aiVulnScanGateCollector: Collector = {
       maxFiles,
       (p, t) => SCAN_RE.test(p) || SCAN_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const servingRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => MODEL_SERVING_RE.test(p) || MODEL_SERVING_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const blockRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => BLOCK_PROMOTE_RE.test(p) || BLOCK_PROMOTE_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const depsRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => DEPS_RE.test(p) || DEPS_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
 
     const report = buildAiVulnScanGateReport({

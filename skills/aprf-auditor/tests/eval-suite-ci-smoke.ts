@@ -227,6 +227,47 @@ async function main() {
       );
     }
 
+    const tHelm = join(root, "t-helm");
+    mkdirSync(join(tHelm, "helm", "chart", "promptfoo"), { recursive: true });
+    writeFileSync(
+      join(tHelm, "helm", "chart", "promptfoo", "values.yaml"),
+      "replicaCount: 1\nimage:\n  repository: promptfoo\n",
+    );
+    const rHelm = await run(tHelm, join(root, "o-helm"));
+    if (rHelm.signals.suites.found || rHelm.summary.evalSignalsPresent) {
+      throw new Error(
+        `helm/chart/promptfoo must not count as an eval suite: ${JSON.stringify(rHelm)}`,
+      );
+    }
+
+    const tKhoj = join(root, "t-khoj");
+    mkdirSync(join(tKhoj, "tests", "evals"), { recursive: true });
+    mkdirSync(join(tKhoj, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tKhoj, "tests", "evals", "assistant_eval.py"),
+      "def test_answer():\n    assert True\n",
+    );
+    writeFileSync(
+      join(tKhoj, ".github", "workflows", "run_evals.yml"),
+      "name: run_evals\non:\n  pull_request:\njobs:\n  eval:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest tests/evals\n",
+    );
+    const rKhoj = await run(tKhoj, join(root, "o-khoj"));
+    if (!rKhoj.signals.suites.found) {
+      throw new Error(
+        `tests/evals must count as an eval suite: ${JSON.stringify(rKhoj.signals)}`,
+      );
+    }
+    if (!rKhoj.signals.ciTriggers.found) {
+      throw new Error(
+        `run_evals.yml must still count as eval CI: ${JSON.stringify(rKhoj.signals)}`,
+      );
+    }
+    if (rKhoj.summary.statusHint === "not_demonstrated") {
+      throw new Error(
+        `khoj-style tests/evals + run_evals.yml must not stay NOT_DEMONSTRATED: ${JSON.stringify(rKhoj.summary)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -44,7 +44,7 @@ const DETECTOR_ID = "repo-ai-public-exposure-scan";
 const IMPORT_MAX_AGE_DAYS = 90;
 
 const DATA_STORE_RE =
-  /\b(vector[_-]?(db|store|index)|pinecone|weaviate|milvus|qdrant|chroma(db)?|opensearch|elasticsearch|pgvector|redis[_-]?(stack|search)|object[_-]?stor(e|age)|s3[_-]?(bucket|public)|ai[_-]?(data|memory)[_-]?store)\b/i;
+  /\b(pinecone|weaviate|milvus|qdrant|chroma(db)?|opensearch|elasticsearch|pgvector|redis[_-]?(stack|search)|object[_-]?stor(e|age)|s3[_-]?(bucket|public)|ai[_-]?(data|memory)[_-]?store)\b/i;
 
 const CONTROL_PLANE_RE =
   /\b(control[_-]?plane|admin[_-]?(console|ui|api)|mlflow|kubeflow|langfuse|langsmith[_-]?ui|airflow[_-]?webserver|jupyter[_-]?(hub|lab)|model[_-]?registry[_-]?(ui|api)|orchestrat(or|ion)[_-]?(api|ui))\b/i;

@@ -52,7 +52,7 @@ const POLICY_SCAN_IMPORT_RE =
   /(\.sarif$|secret.?scan|gitleaks|trufflehog|detect.?secret|policy.?scan)/i;
 
 const MANAGER_FILE_RE =
-  /(external-?secrets|sealed-?secrets|secretproviderclass|vault|doppler|1password|aws.?secrets.?manager|secretsmanager|azure.?key.?vault|gcp.?secret|google.?secret.?manager)/i;
+  /(external-?secrets|sealed-?secrets|secretproviderclass|(^|[/\\._-])vault([/\\._-]|$)|doppler|1password|aws.?secrets.?manager|secretsmanager|azure.?key.?vault|gcp.?secret|google.?secret.?manager)/i;
 
 const MANAGER_CONTENT_RE =
   /\b(ExternalSecret|SealedSecret|SecretProviderClass|aws_secretsmanager|secretsmanager:GetSecretValue|hashicorp\/vault|doppler\.|op:\/\/|azure\.keyvault|SecretManagerServiceClient|from_secrets_manager|secrets\.manager)\b/i;
@@ -289,7 +289,7 @@ function insideExampleDocstring(text: string, index: number): boolean {
       openAt,
       openAt + Math.min(240, body.length + q.length + 40),
     );
-    if (/\bExample\b/.test(head) || /\bExample\b/.test(body.slice(0, 800))) {
+    if (/\bExample\b/.test(head) || /\bExample\b/.test(body)) {
       return true;
     }
   }
@@ -860,16 +860,12 @@ export function buildSecretsReport(opts: {
       statusHint = "partial";
       sec2M1Satisfied = false;
     }
-  } else if (
-    embeddedWeakProductionCount > 0 &&
-    !opts.imported.found
-  ) {
-    statusHint = "partial";
-    sec2M1Satisfied = false;
-    notes.push(
-      "Generic api_key assignments or PEM headers without a key body are PARTIAL — not SEC2-M1 FAIL.",
-    );
   } else if (!gateSignalsPresent && !opts.imported.found) {
+    if (embeddedWeakProductionCount > 0) {
+      notes.push(
+        "Generic api_key assignments or PEM headers without a key body are informational — not SEC2-M1 FAIL or PARTIAL.",
+      );
+    }
     statusHint = "not_demonstrated";
     sec2M1Satisfied = null;
   } else if (

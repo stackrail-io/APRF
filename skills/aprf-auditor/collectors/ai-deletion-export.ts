@@ -38,10 +38,10 @@ const DETECTOR_ID = "repo-ai-deletion-export";
 const INVENTORY_MAX_AGE_DAYS = 90;
 
 const PATH_RE =
-  /(delet(?:e|ion)|export|erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|purge|offboard)/i;
+  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge))/i;
 
 const MEMORY_RE =
-  /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|vector[\s_-]*store|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
+  /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
 
 const LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|tool[\s_-]*logs?|inference[\s_-]*logs?)\b/i;

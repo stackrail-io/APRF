@@ -368,7 +368,7 @@ jobs:
     );
     writeFileSync(
       join(tFp, "litellm", "key_management_endpoints.py"),
-      `def create_key():\n    """Example\n    ${"padding ".repeat(80)}\n    ${fakeSk}\n    """\n    return True\n`,
+      `def create_key():\n    """Example\n    ${"padding ".repeat(200)}\n    ${fakeSk}\n    """\n    return True\n`,
     );
     writeFileSync(
       join(tFp, "src", "pem_end_only.py"),
@@ -387,6 +387,11 @@ jobs:
     if (rFp.summary.statusHint === "fail") {
       throw new Error(
         `benchmark-style placeholders must not FAIL: ${JSON.stringify(rFp.summary)} ${JSON.stringify(rFp.embeddedFindings)}`,
+      );
+    }
+    if (rFp.summary.statusHint === "partial") {
+      throw new Error(
+        `weak non-secret hits must not be PARTIAL: ${JSON.stringify(rFp.summary)} ${JSON.stringify(rFp.embeddedFindings)}`,
       );
     }
     if ((rFp.summary.embeddedInPromptsOrFixtures ?? 0) < 1) {
@@ -598,6 +603,24 @@ jobs:
     if (rRegexpStr.summary.statusHint === "fail") {
       throw new Error(
         `escaped ) in RegExp string must not FAIL as production: ${JSON.stringify(rRegexpStr.summary)} ${JSON.stringify(rRegexpStr.embeddedFindings)}`,
+      );
+    }
+
+    const tVault = join(root, "t-obsidian-vault");
+    mkdirSync(join(tVault, "server", "utils"), { recursive: true });
+    writeFileSync(
+      join(tVault, "server", "utils", "ObsidianVault.js"),
+      "export class ObsidianVault { constructor() { this.path = process.env.OBSIDIAN_VAULT; } }\n",
+    );
+    const rVault = await run(tVault, join(root, "o-obsidian-vault"));
+    if (rVault.secretsManager.found) {
+      throw new Error(
+        `ObsidianVault must not count as a secrets manager: ${JSON.stringify(rVault.secretsManager)}`,
+      );
+    }
+    if (rVault.summary.statusHint === "partial") {
+      throw new Error(
+        `ObsidianVault must not PARTIAL SEC2-M1: ${JSON.stringify(rVault.summary)}`,
       );
     }
 
