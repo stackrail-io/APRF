@@ -349,9 +349,14 @@ export function buildShortLivedAgentTokensReport(opts: {
   const scopePresent =
     opts.imported.agentToolCredentialsInProductionPromptsOrConfigPresent ===
     true;
-  // Metrics alone with present=null cannot unlock PASS — need in-repo signals
-  // or an explicit present=true attest.
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported static keys.
+  const controlEvidencePresent =
+    opts.ttlPolicy.refs.length > 0 ||
+    opts.agentCreds.refs.length > 0 ||
+    opts.promptSecrets.refs.length > 0 ||
+    opts.secretScan.refs.length > 0;
+  const surfaceOk = controlEvidencePresent || scopePresent;
 
   let statusHint: ShortLivedAgentTokensReport["summary"]["statusHint"];
   let authnR1Satisfied: boolean | null = null;
@@ -416,7 +421,7 @@ export function buildShortLivedAgentTokensReport(opts: {
     authnR1Satisfied = false;
     if (opts.imported.found && !surfaceOk) {
       notes.push(
-        "Import must set agentToolCredentialsInProductionPromptsOrConfigPresent=true (or discover in-repo TTL/scan signals) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        "Import must set agentToolCredentialsInProductionPromptsOrConfigPresent=true (or discover in-repo TTL/scan control-evidence refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
       );
     }
     if (opts.imported.found && !ttlOk) {

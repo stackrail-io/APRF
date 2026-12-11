@@ -227,8 +227,10 @@ export function buildSharedAcceleratorIsolationReport(opts: {
   const scopePresent =
     opts.imported.sharedAiAcceleratorInfrastructurePresent === true;
   // PASS requires shared-accelerator inventory — isolation/test docs alone
-  // must not unlock INF-M4 even with perfect import metrics.
-  const inventoryPresent = opts.sharedAccelerators.found || scopePresent;
+  // must not unlock INF-M4 even with perfect import metrics. Docs-only
+  // inventory still overrides N/A via found, but cannot authorize PASS.
+  const inventoryPresent =
+    opts.sharedAccelerators.refs.length > 0 || scopePresent;
 
   const isolationOk = opts.imported.isolationControlsDocumented === true;
   const testOk = opts.imported.isolationOrCapacityTestMeetsStatedLimits === true;

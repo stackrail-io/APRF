@@ -305,7 +305,14 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
     opts.imported.selfHostedModelRuntimesPresent === false &&
     !gateSignalsPresent;
   const scopePresent = opts.imported.selfHostedModelRuntimesPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Scope-only
+  // .github/actions hits still override N/A.
+  const controlEvidencePresent =
+    opts.runtimes.refs.length > 0 ||
+    opts.workloadIdentity.refs.length > 0 ||
+    opts.staticKeys.refs.length > 0 ||
+    opts.traces.refs.length > 0;
+  const surfaceOk = controlEvidencePresent || scopePresent;
 
   let statusHint: WorkloadIdentityRuntimesReport["summary"]["statusHint"];
   let authnR2Satisfied: boolean | null = null;
@@ -364,7 +371,7 @@ export function buildWorkloadIdentityRuntimesReport(opts: {
     authnR2Satisfied = false;
     if (opts.imported.found && !surfaceOk) {
       pushGap(
-        "Confirm you operate self-hosted model runtimes (or keep in-repo runtime/workload-identity signals) — coverage metrics alone are not enough to pass.",
+        "Confirm you operate self-hosted model runtimes (or keep in-repo runtime/workload-identity control-evidence refs) — coverage metrics alone are not enough to pass.",
       );
     }
     if (opts.imported.found && !wiOk) {
