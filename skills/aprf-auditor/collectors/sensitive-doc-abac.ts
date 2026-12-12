@@ -239,7 +239,11 @@ export function buildSensitiveDocAbacReport(opts: {
     opts.imported.sensitiveDocumentClassesPresent === false &&
     !surfaceProvedForNaOverride;
   const scopePresent = opts.imported.sensitiveDocumentClassesPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported deny/inventory metrics.
+  const controlEvidencePresent =
+    opts.classInventory.refs.length > 0 || scopePresent;
+  const surfaceOk = controlEvidencePresent;
 
   const enumeratedOk =
     opts.imported.sensitiveDocumentClassesEnumerated === true;
@@ -279,12 +283,24 @@ export function buildSensitiveDocAbacReport(opts: {
     if (explicitFail) {
       statusHint = "fail";
       authzM4Satisfied = false;
-    } else if (enumeratedOk && inventoryOk && denyOk && importFresh) {
+    } else if (
+      controlEvidencePresent &&
+      enumeratedOk &&
+      inventoryOk &&
+      denyOk &&
+      importFresh &&
+      opts.imported.found
+    ) {
       statusHint = "pass";
       authzM4Satisfied = true;
     } else {
       statusHint = "partial";
       authzM4Satisfied = false;
+      if (opts.imported.found && !controlEvidencePresent) {
+        notes.push(
+          "Import must set sensitiveDocumentClassesPresent=true (or discover in-repo class-inventory refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        );
+      }
       if (!importFresh && opts.imported.found) {
         notes.push(
           "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-M4 PASS.",
@@ -316,6 +332,11 @@ export function buildSensitiveDocAbacReport(opts: {
   } else if (gateSignalsPresent || opts.imported.found) {
     statusHint = "partial";
     authzM4Satisfied = false;
+    if (opts.imported.found && !controlEvidencePresent) {
+      notes.push(
+        "Import must set sensitiveDocumentClassesPresent=true (or discover in-repo class-inventory refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+      );
+    }
     if (opts.imported.found && !importFresh) {
       notes.push(
         "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-M4 PASS.",

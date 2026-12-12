@@ -15,7 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   listImportFiles,
   readText,
   redact,
@@ -97,7 +97,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPathAllowingGithubWorkflows(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;

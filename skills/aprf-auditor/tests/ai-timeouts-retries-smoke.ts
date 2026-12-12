@@ -108,6 +108,19 @@ async function main() {
       throw new Error(`fail expected: ${JSON.stringify(r3.summary)}`);
     }
 
+    const tWf = join(root, "t-wf");
+    mkdirSync(join(tWf, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tWf, ".github", "workflows", "ci.yml"),
+      "name: CI\non: push\njobs:\n  test:\n    timeout-minutes: 10\n    steps:\n      - run: pytest --timeout=30 openai\n",
+    );
+    const rWf = await run(tWf, join(root, "o-wf"));
+    if (rWf.signals.timeout.found || rWf.signals.retry.found) {
+      throw new Error(
+        `.github/workflows must not count for REL-M1: ${JSON.stringify(rWf.signals)}`,
+      );
+    }
+
     console.log("ai-timeouts-retries smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

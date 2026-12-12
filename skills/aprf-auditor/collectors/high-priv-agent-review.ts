@@ -241,7 +241,11 @@ export function buildHighPrivAgentReviewReport(opts: {
     !surfaceProvedForNaOverride;
   const scopePresent =
     opts.imported.highPrivilegeAgentIdentitiesPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported review/revoke metrics.
+  const controlEvidencePresent =
+    opts.highPrivInventory.refs.length > 0 || scopePresent;
+  const surfaceOk = controlEvidencePresent;
 
   const reviewedOk =
     opts.imported.everyHighPrivilegeAgentReviewedWithin90Days === true;
@@ -283,12 +287,23 @@ export function buildHighPrivAgentReviewReport(opts: {
     if (explicitFail) {
       statusHint = "fail";
       authzR2Satisfied = false;
-    } else if (reviewedOk && revokeOk && importFresh) {
+    } else if (
+      controlEvidencePresent &&
+      reviewedOk &&
+      revokeOk &&
+      importFresh &&
+      opts.imported.found
+    ) {
       statusHint = "pass";
       authzR2Satisfied = true;
     } else {
       statusHint = "partial";
       authzR2Satisfied = false;
+      if (opts.imported.found && !controlEvidencePresent) {
+        notes.push(
+          "Import must set highPrivilegeAgentIdentitiesPresent=true (or discover in-repo high-privilege agent inventory refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        );
+      }
       if (!importFresh && opts.imported.found) {
         notes.push(
           "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-R2 PASS.",
@@ -321,6 +336,11 @@ export function buildHighPrivAgentReviewReport(opts: {
   } else if (gateSignalsPresent || opts.imported.found) {
     statusHint = "partial";
     authzR2Satisfied = false;
+    if (opts.imported.found && !controlEvidencePresent) {
+      notes.push(
+        "Import must set highPrivilegeAgentIdentitiesPresent=true (or discover in-repo high-privilege agent inventory refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+      );
+    }
     if (opts.imported.found && !importFresh) {
       notes.push(
         "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-R2 PASS.",

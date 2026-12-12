@@ -15,6 +15,7 @@ import type {
 import {
   absentSurfaceStatus,
   ensureDir,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   listImportFiles,
   readText,
   redact,
@@ -281,18 +282,21 @@ export const aiDeployPolicyEnforcementCollector: Collector = {
       maxFiles,
       (p, t) => ADMISSION_RE.test(p) || ADMISSION_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const policyRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => DEPLOY_POLICY_RE.test(p) || DEPLOY_POLICY_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const cloudRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => CLOUD_GATE_RE.test(p) || CLOUD_GATE_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
 
     const report = buildAiDeployPolicyEnforcementReport({

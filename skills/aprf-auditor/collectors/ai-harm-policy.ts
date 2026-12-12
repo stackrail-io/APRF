@@ -39,7 +39,11 @@ const REVIEW_MAX_AGE_DAYS = 365;
 const IMPORT_MAX_AGE_DAYS = 90;
 
 const TAXONOMY_RE =
-  /\b(harm[_-]?(taxonomy|categories|policy)|content[_-]?safety[_-]?(policy|taxonomy)|refusal[_-]?(policy|matrix)|escalation[_-]?(policy|matrix)|refuse[_-]?(vs|versus|or)[_-]?escalate)\b/i;
+  /\b(harm[_-]?(taxonomy|categories|policy)|content[_-]?safety[_-]?(policy|taxonomy|filter)|refusal[_-]?(policy|matrix)|escalation[_-]?(policy|matrix)|refuse[_-]?(vs|versus|or)[_-]?escalate|azure[_-]?content[_-]?safety)\b/i;
+
+/** Runtime moderation modules (LibreChat `moderateText.js`, content-safety filters). */
+const MODERATION_FILE_RE =
+  /(^|[/\\])(moderate(Text|Content|Prompt)?|contentModerat\w*|content[_-]?safety|harm[_-]?(policy|filter)|safety[_-]?(filter|classif|guard))(\.[a-z0-9]+)?$/i;
 
 const CATEGORY_RE =
   /\b(self[_-]?harm|csam|child[_-]?sexual|hate[_-]?speech|violence|fraud|illegal[_-]?activity|privacy[_-]?violation|harm[_-]?categor)\b/i;
@@ -110,6 +114,28 @@ function collectRefs(
     if (skip(r)) continue;
     const text = readText(f, 100_000) || "";
     if (match(r, text)) refs.push(r);
+    if (refs.length >= limit) break;
+  }
+  return [...new Set(refs)];
+}
+
+function collectModerationImplRefs(
+  targetPath: string,
+  maxFiles: number,
+  limit = 8,
+): string[] {
+  const refs: string[] = [];
+  const files = walkFiles(targetPath, {
+    maxFiles,
+    extensions: [".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".py"],
+  });
+  for (const f of files) {
+    const r = rel(targetPath, f);
+    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (!MODERATION_FILE_RE.test(r) && !MODERATION_FILE_RE.test(basename(f))) {
+      continue;
+    }
+    refs.push(r);
     if (refs.length >= limit) break;
   }
   return [...new Set(refs)];
@@ -322,12 +348,17 @@ export const aiHarmPolicyCollector: Collector = {
   async collect(ctx: CollectorContext): Promise<CollectorResult> {
     const maxFiles = walkCap(ctx.maxFiles);
 
-    const taxonomyRefs = collectRefs(
-      ctx.targetPath,
-      maxFiles,
-      (path, text) => TAXONOMY_RE.test(path) || TAXONOMY_RE.test(text),
-      10,
-    );
+    const taxonomyRefs = [
+      ...new Set([
+        ...collectRefs(
+          ctx.targetPath,
+          maxFiles,
+          (path, text) => TAXONOMY_RE.test(path) || TAXONOMY_RE.test(text),
+          10,
+        ),
+        ...collectModerationImplRefs(ctx.targetPath, maxFiles),
+      ]),
+    ].slice(0, 10);
     const categoryRefs = collectRefs(
       ctx.targetPath,
       maxFiles,

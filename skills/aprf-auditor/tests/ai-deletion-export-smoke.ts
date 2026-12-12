@@ -124,6 +124,126 @@ Sample tenant purge records completion time.
     throw new Error(`expected fail on SLA miss, got ${r3.summary.statusHint}`);
   }
 
+  const tExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-"));
+  mkdirSync(join(tExport, "src"), { recursive: true });
+  writeFileSync(
+    join(tExport, "src", "app.ts"),
+    `export function deletePdf(id: string) {\n  return id;\n}\nconst store = "in-memory vector store";\n`,
+    "utf8",
+  );
+  const outExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExport,
+    outputDir: outExport,
+  });
+  const rExport = readReport(outExport);
+  if (rExport.summary.statusHint === "partial") {
+    throw new Error(
+      `JS export / generic delete must not PARTIAL PRI-M2: ${JSON.stringify(rExport)}`,
+    );
+  }
+
+  const tLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-"));
+  mkdirSync(join(tLogs, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tLogs, "privacy", "retention.md"),
+    "Delete AI logs for the selected user.\n",
+    "utf8",
+  );
+  const outLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tLogs,
+    outputDir: outLogs,
+  });
+  const rLogs = readReport(outLogs);
+  if (rLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `Delete AI logs in privacy/retention.md must not be N/A: ${JSON.stringify(rLogs)}`,
+    );
+  }
+
+  const tPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-"));
+  mkdirSync(join(tPromptLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tPromptLogs, "src", "retention.py"),
+    "prompt logs are retained for 30 days\n",
+    "utf8",
+  );
+  const outPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tPromptLogs,
+    outputDir: outPromptLogs,
+  });
+  const rPromptLogs = readReport(outPromptLogs);
+  if (rPromptLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `prompt logs scope must not be N/A: ${JSON.stringify(rPromptLogs)}`,
+    );
+  }
+
+  const tChat = mkdtempSync(join(tmpdir(), "aprf-prim2del-chat-"));
+  mkdirSync(join(tChat, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tChat, "privacy", "purge-chat-history.md"),
+    "Remove old records after user requests it.\n",
+    "utf8",
+  );
+  const outChat = mkdtempSync(join(tmpdir(), "aprf-prim2del-chat-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tChat,
+    outputDir: outChat,
+  });
+  const rChat = readReport(outChat);
+  if (rChat.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `purge-chat-history.md must not be N/A: ${JSON.stringify(rChat)}`,
+    );
+  }
+
+  const tJsAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-jsai-"));
+  mkdirSync(join(tJsAiLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tJsAiLogs, "src", "app.ts"),
+    `export const message = "AI logs";\n`,
+    "utf8",
+  );
+  const outJsAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-jsai-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tJsAiLogs,
+    outputDir: outJsAiLogs,
+  });
+  const rJsAiLogs = readReport(outJsAiLogs);
+  if (rJsAiLogs.signals.procedure.found) {
+    throw new Error(
+      `JS module export must not count as a deletion procedure: ${JSON.stringify(rJsAiLogs)}`,
+    );
+  }
+
+  const tToolLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-tool-"));
+  mkdirSync(join(tToolLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tToolLogs, "src", "app.py"),
+    "tool logs are written to /var/log/app.log\n",
+    "utf8",
+  );
+  const outToolLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-tool-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tToolLogs,
+    outputDir: outToolLogs,
+  });
+  const rToolLogs = readReport(outToolLogs);
+  if (rToolLogs.summary.statusHint !== "not_applicable") {
+    throw new Error(
+      `generic tool logs must stay N/A: ${JSON.stringify(rToolLogs)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

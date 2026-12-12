@@ -15,7 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -92,7 +92,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
-  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -245,7 +245,11 @@ export function buildPolicyAsCodeReport(opts: {
     opts.imported.toolOrModelAccessControlPresent === false &&
     !surfaceProvedForNaOverride;
   const scopePresent = opts.imported.toolOrModelAccessControlPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported deny/CI metrics.
+  const controlEvidencePresent =
+    opts.toolModelAccess.refs.length > 0 || scopePresent;
+  const surfaceOk = controlEvidencePresent;
 
   const rulesOk = opts.imported.toolAndModelAccessRulesAsCode === true;
   const enforceOk = opts.imported.ciOrAdmissionEnforcementPresent === true;
@@ -287,12 +291,24 @@ export function buildPolicyAsCodeReport(opts: {
     if (explicitFail) {
       statusHint = "fail";
       authzR1Satisfied = false;
-    } else if (rulesOk && enforceOk && denyOk && importFresh) {
+    } else if (
+      controlEvidencePresent &&
+      rulesOk &&
+      enforceOk &&
+      denyOk &&
+      importFresh &&
+      opts.imported.found
+    ) {
       statusHint = "pass";
       authzR1Satisfied = true;
     } else {
       statusHint = "partial";
       authzR1Satisfied = false;
+      if (opts.imported.found && !controlEvidencePresent) {
+        notes.push(
+          "Import must set toolOrModelAccessControlPresent=true (or discover in-repo tool/model access-control refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        );
+      }
       if (!importFresh && opts.imported.found) {
         notes.push(
           "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-R1 PASS.",
@@ -329,6 +345,11 @@ export function buildPolicyAsCodeReport(opts: {
   } else if (gateSignalsPresent || opts.imported.found) {
     statusHint = "partial";
     authzR1Satisfied = false;
+    if (opts.imported.found && !controlEvidencePresent) {
+      notes.push(
+        "Import must set toolOrModelAccessControlPresent=true (or discover in-repo tool/model access-control refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+      );
+    }
     if (opts.imported.found && !importFresh) {
       notes.push(
         "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-R1 PASS.",

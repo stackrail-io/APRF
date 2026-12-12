@@ -52,7 +52,7 @@ const POLICY_SCAN_IMPORT_RE =
   /(\.sarif$|secret.?scan|gitleaks|trufflehog|detect.?secret|policy.?scan)/i;
 
 const MANAGER_FILE_RE =
-  /(external-?secrets|sealed-?secrets|secretproviderclass|vault|doppler|1password|aws.?secrets.?manager|secretsmanager|azure.?key.?vault|gcp.?secret|google.?secret.?manager)/i;
+  /(external-?secrets|sealed-?secrets|secretproviderclass|(^|[/\\._-])vault([/\\._-]|$)|doppler|1password|aws.?secrets.?manager|secretsmanager|azure.?key.?vault|gcp.?secret|google.?secret.?manager)/i;
 
 const MANAGER_CONTENT_RE =
   /\b(ExternalSecret|SealedSecret|SecretProviderClass|aws_secretsmanager|secretsmanager:GetSecretValue|hashicorp\/vault|doppler\.|op:\/\/|azure\.keyvault|SecretManagerServiceClient|from_secrets_manager|secrets\.manager)\b/i;
@@ -272,6 +272,26 @@ function fullPemBody(text: string, index: number): boolean {
   return b64.length >= 64 && /^[A-Za-z0-9+/]+=*$/.test(b64);
 }
 
+function isPythonDocstringOpen(lead: string, openAt: number): boolean {
+  const before = lead.slice(0, openAt).replace(/[ \t]+$/, "");
+  if (before.length === 0) return true;
+  const last = before[before.length - 1];
+  if (last === "=" || last === "," || last === "[") {
+    return false;
+  }
+  if (last === "(") {
+    const beforeParen = before.slice(0, -1).replace(/[ \t]+$/, "");
+    if (beforeParen.length === 0) return true;
+    const prev = beforeParen[beforeParen.length - 1]!;
+    if (prev === "=" || prev === "," || prev === "[" || prev === "(") {
+      return false;
+    }
+    if (/[A-Za-z0-9_]$/.test(beforeParen)) return false;
+    return prev === ":" || prev === ";" || prev === "\n";
+  }
+  return true;
+}
+
 function insideExampleDocstring(text: string, index: number): boolean {
   const lead = text.slice(0, index);
   for (const q of ['"""', "'''"] as const) {
@@ -284,12 +304,13 @@ function insideExampleDocstring(text: string, index: number): boolean {
       from = i + q.length;
     }
     if (openAt < 0) continue;
+    if (!isPythonDocstringOpen(lead, openAt)) continue;
     const body = lead.slice(openAt + q.length);
     const head = lead.slice(
       openAt,
       openAt + Math.min(240, body.length + q.length + 40),
     );
-    if (/\bExample\b/.test(head) || /\bExample\b/.test(body.slice(0, 800))) {
+    if (/\bExample\b/.test(head) || /\bExample\b/.test(body)) {
       return true;
     }
   }
@@ -860,16 +881,12 @@ export function buildSecretsReport(opts: {
       statusHint = "partial";
       sec2M1Satisfied = false;
     }
-  } else if (
-    embeddedWeakProductionCount > 0 &&
-    !opts.imported.found
-  ) {
-    statusHint = "partial";
-    sec2M1Satisfied = false;
-    notes.push(
-      "Generic api_key assignments or PEM headers without a key body are PARTIAL — not SEC2-M1 FAIL.",
-    );
   } else if (!gateSignalsPresent && !opts.imported.found) {
+    if (embeddedWeakProductionCount > 0) {
+      notes.push(
+        "Generic api_key assignments or PEM headers without a key body are informational — not SEC2-M1 FAIL or PARTIAL.",
+      );
+    }
     statusHint = "not_demonstrated";
     sec2M1Satisfied = null;
   } else if (
