@@ -166,6 +166,39 @@ async function main() {
       );
     }
 
+    const tWf = join(root, "t-wf");
+    mkdirSync(join(tWf, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tWf, ".github", "workflows", "deploy.yml"),
+      "name: deploy\non: push\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - run: verify-on-deploy\n",
+    );
+    const outWfNa = join(root, "o-wf-na");
+    mkdirSync(join(outWfNa, "imports", "ai-deploy-policy-enforcement"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outWfNa, "imports", "ai-deploy-policy-enforcement", "coverage.json"),
+      JSON.stringify({
+        measuredAt: new Date().toISOString(),
+        productionAiArtifactsDeployed: false,
+      }),
+    );
+    const rWfNa = await run(tWf, outWfNa);
+    if (rWfNa.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `deploy.yml verify-on-deploy must override productionAiArtifactsDeployed=false N/A: ${JSON.stringify(rWfNa)}`,
+      );
+    }
+    if (
+      !rWfNa.signals.deployPolicy.refs.some((r) =>
+        r.includes(".github/workflows/deploy.yml"),
+      )
+    ) {
+      throw new Error(
+        `SCI-M4 must cite deploy.yml: ${JSON.stringify(rWfNa.signals)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-deploy-policy-enforcement smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -276,8 +276,18 @@ function isPythonDocstringOpen(lead: string, openAt: number): boolean {
   const before = lead.slice(0, openAt).replace(/[ \t]+$/, "");
   if (before.length === 0) return true;
   const last = before[before.length - 1];
-  if (last === "=" || last === "(" || last === "," || last === "[") {
+  if (last === "=" || last === "," || last === "[") {
     return false;
+  }
+  if (last === "(") {
+    const beforeParen = before.slice(0, -1).replace(/[ \t]+$/, "");
+    if (beforeParen.length === 0) return true;
+    const prev = beforeParen[beforeParen.length - 1]!;
+    if (prev === "=" || prev === "," || prev === "[" || prev === "(") {
+      return false;
+    }
+    if (/[A-Za-z0-9_]$/.test(beforeParen)) return false;
+    return prev === ":" || prev === ";" || prev === "\n";
   }
   return true;
 }

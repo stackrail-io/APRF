@@ -38,13 +38,36 @@ const DETECTOR_ID = "repo-ai-deletion-export";
 const INVENTORY_MAX_AGE_DAYS = 90;
 
 const PATH_RE =
-  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge|export).{0,40}ai[\s_-]*logs?)/i;
+  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|purge[\s_-]*chat[\s_-]*history|chat[\s_-]*history[\s_-]*(delet(?:e|ion)|purge)|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?|chat)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge).{0,40}(ai[\s_-]*logs?|chat[\s_-]*history))/i;
 
 const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
 
-const LOG_RE =
-  /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|tool[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
+const STRONG_LOG_RE =
+  /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
+const WEAK_LOG_RE = /\btool[\s_-]*logs?\b/i;
+
+function hasStrongLog(path: string, text: string): boolean {
+  return STRONG_LOG_RE.test(path) || STRONG_LOG_RE.test(text);
+}
+
+function hasAiDeletionContext(path: string, text: string): boolean {
+  return (
+    PATH_RE.test(path) ||
+    PATH_RE.test(text) ||
+    MEMORY_RE.test(path) ||
+    MEMORY_RE.test(text) ||
+    hasStrongLog(path, text)
+  );
+}
+
+function hasLogScope(path: string, text: string): boolean {
+  if (hasStrongLog(path, text)) return true;
+  return (
+    (WEAK_LOG_RE.test(path) || WEAK_LOG_RE.test(text)) &&
+    hasAiDeletionContext(path, text)
+  );
+}
 
 const SLA_RE =
   /\b(sla|within[\s_-]*\d+|completion[\s_-]*time|time[\s_-]*to[\s_-]*delete|deletion[\s_-]*deadline)\b/i;
@@ -119,6 +142,7 @@ function detectDeletionSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         PATH_RE.test(path) ||
+        MEMORY_RE.test(path) ||
         MEMORY_RE.test(text) ||
         /\b(delete[\s_-]*user|export[\s_-]*data|gdpr)\b/i.test(text),
       5,
@@ -348,11 +372,7 @@ export const aiDeletionExportCollector: Collector = {
     const maxFiles = walkCap(ctx.maxFiles);
     const deletionSignals = detectDeletionSignals(ctx.targetPath, maxFiles);
 
-    const inCtx = (path: string, text: string) =>
-      PATH_RE.test(path) ||
-      MEMORY_RE.test(text) ||
-      PATH_RE.test(text) ||
-      LOG_RE.test(text);
+    const inCtx = (path: string, text: string) => hasAiDeletionContext(path, text);
 
     const procedureRefs = collectRefs(
       ctx.targetPath,
@@ -378,8 +398,7 @@ export const aiDeletionExportCollector: Collector = {
     const logRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        (LOG_RE.test(path) || LOG_RE.test(text)) && inCtx(path, text),
+      (path, text) => hasLogScope(path, text) && inCtx(path, text),
       12,
     );
     const slaRefs = collectRefs(

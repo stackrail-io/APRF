@@ -371,6 +371,10 @@ jobs:
       `def create_key():\n    """\n    ${"padding ".repeat(200)}\n    Example\n    ${fakeSk}\n    """\n    return True\n`,
     );
     writeFileSync(
+      join(tFp, "src", "paren_doc.py"),
+      `def create_key():\n    ("""Example\n    ${fakeSk}\n    """)\n    return True\n`,
+    );
+    writeFileSync(
       join(tFp, "src", "pem_end_only.py"),
       `print("""-----BEGIN PRIVATE KEY-----\\n-----END PRIVATE KEY-----""")\n`,
     );
