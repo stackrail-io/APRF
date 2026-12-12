@@ -163,6 +163,31 @@ Sample tenant purge records completion time.
       `Delete AI logs in privacy/retention.md must not be N/A: ${JSON.stringify(rLogs)}`,
     );
   }
+  if (!rLogs.signals.procedure.found) {
+    throw new Error(
+      `Delete AI logs must count as a procedure: ${JSON.stringify(rLogs)}`,
+    );
+  }
+
+  const tExportAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-xai-"));
+  mkdirSync(join(tExportAiLogs, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tExportAiLogs, "privacy", "retention.md"),
+    "Export AI logs for the selected user.\n",
+    "utf8",
+  );
+  const outExportAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-xai-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExportAiLogs,
+    outputDir: outExportAiLogs,
+  });
+  const rExportAiLogs = readReport(outExportAiLogs);
+  if (!rExportAiLogs.signals.procedure.found) {
+    throw new Error(
+      `Export AI logs must count as a procedure: ${JSON.stringify(rExportAiLogs)}`,
+    );
+  }
 
   const tPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-"));
   mkdirSync(join(tPromptLogs, "src"), { recursive: true });
