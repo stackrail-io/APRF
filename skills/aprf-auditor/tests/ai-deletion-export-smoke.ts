@@ -144,6 +144,46 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-"));
+  mkdirSync(join(tLogs, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tLogs, "privacy", "retention.md"),
+    "Delete AI logs for the selected user.\n",
+    "utf8",
+  );
+  const outLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tLogs,
+    outputDir: outLogs,
+  });
+  const rLogs = readReport(outLogs);
+  if (rLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `Delete AI logs in privacy/retention.md must not be N/A: ${JSON.stringify(rLogs)}`,
+    );
+  }
+
+  const tPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-"));
+  mkdirSync(join(tPromptLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tPromptLogs, "src", "retention.py"),
+    "prompt logs are retained for 30 days\n",
+    "utf8",
+  );
+  const outPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tPromptLogs,
+    outputDir: outPromptLogs,
+  });
+  const rPromptLogs = readReport(outPromptLogs);
+  if (rPromptLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `prompt logs scope must not be N/A: ${JSON.stringify(rPromptLogs)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

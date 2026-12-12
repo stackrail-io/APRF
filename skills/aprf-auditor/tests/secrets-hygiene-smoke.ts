@@ -368,7 +368,7 @@ jobs:
     );
     writeFileSync(
       join(tFp, "litellm", "key_management_endpoints.py"),
-      `def create_key():\n    """Example\n    ${"padding ".repeat(200)}\n    ${fakeSk}\n    """\n    return True\n`,
+      `def create_key():\n    """\n    ${"padding ".repeat(200)}\n    Example\n    ${fakeSk}\n    """\n    return True\n`,
     );
     writeFileSync(
       join(tFp, "src", "pem_end_only.py"),
@@ -502,6 +502,22 @@ jobs:
     if (rExampleProp.summary.statusHint !== "fail") {
       throw new Error(
         `unrelated Example property must not hide credential: ${JSON.stringify(rExampleProp.summary)}`,
+      );
+    }
+
+    const tAssignedExample = join(root, "t-assigned-example");
+    mkdirSync(join(tAssignedExample, "src"), { recursive: true });
+    writeFileSync(
+      join(tAssignedExample, "src", "config.py"),
+      `config = """\n${"x".repeat(1000)}\nlabel = Example\n${fakeSk}\n"""\n`,
+    );
+    const rAssignedExample = await run(
+      tAssignedExample,
+      join(root, "o-assigned-example"),
+    );
+    if (rAssignedExample.summary.statusHint !== "fail") {
+      throw new Error(
+        `assigned triple-quoted Example string must FAIL: ${JSON.stringify(rAssignedExample.summary)} ${JSON.stringify(rAssignedExample.embeddedFindings)}`,
       );
     }
 

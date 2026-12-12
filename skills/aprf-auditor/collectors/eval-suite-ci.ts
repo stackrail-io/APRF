@@ -50,8 +50,8 @@ const CI_TRIGGER_RE =
 const EVAL_WORKFLOW_TOKEN_RE =
   /(^|[/\\._-])(eval|evals|promptfoo|redteam)([/\\._-]|$)/i;
 
-/** Helm/chart packaging (e.g. `helm/chart/promptfoo`) is not an eval suite. */
-const HELM_CHART_RE = /(^|[/\\])(helm|charts?)([/\\])/i;
+/** Helm packaging trees (e.g. `helm/chart/promptfoo`) — not `tests/evals/charts/`. */
+const HELM_CHART_RE = /(^|[/\\])helm([/\\]|$)/i;
 
 /** Directory trees that hold versioned offline suites (`tests/evals`, `evals/`). */
 const EVAL_SUITE_DIR_RE =

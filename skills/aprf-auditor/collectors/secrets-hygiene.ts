@@ -272,6 +272,16 @@ function fullPemBody(text: string, index: number): boolean {
   return b64.length >= 64 && /^[A-Za-z0-9+/]+=*$/.test(b64);
 }
 
+function isPythonDocstringOpen(lead: string, openAt: number): boolean {
+  const before = lead.slice(0, openAt).replace(/[ \t]+$/, "");
+  if (before.length === 0) return true;
+  const last = before[before.length - 1];
+  if (last === "=" || last === "(" || last === "," || last === "[") {
+    return false;
+  }
+  return true;
+}
+
 function insideExampleDocstring(text: string, index: number): boolean {
   const lead = text.slice(0, index);
   for (const q of ['"""', "'''"] as const) {
@@ -284,6 +294,7 @@ function insideExampleDocstring(text: string, index: number): boolean {
       from = i + q.length;
     }
     if (openAt < 0) continue;
+    if (!isPythonDocstringOpen(lead, openAt)) continue;
     const body = lead.slice(openAt + q.length);
     const head = lead.slice(
       openAt,

@@ -17,6 +17,7 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isSkippedScanRelPath,
   listImportFiles,
   readText,
   redact,
@@ -82,6 +83,12 @@ const SPAWN_CAPABILITY_RE =
   /(^|[^A-Za-z0-9])(spawn(?:ing)?|allow[_-]?sub[_-]?agent|sub[_-]?agents?|child[_-]?agents?|max[_-]?(?:spawn|children|sub[_-]?agents)|delegation[_-]?depth|recursive[_-]?(?:agent|delegat)\w*|a2a[_-]?handoff|create[_-]?(?:sub[_-]?)?agent|supervisor[_-]?agent)/i;
 
 const DOC_ONLY_EXT_RE = /\.(md|rst|txt)$/i;
+const EXAMPLES_DIR_RE = /(^|[/\\])(examples|example)([/\\]|$)/i;
+
+/** Scope/capability scans skip examples but still see docs/.github/actions. */
+function skipExamplesAndScanNoise(relPath: string): boolean {
+  return isSkippedScanRelPath(relPath) || EXAMPLES_DIR_RE.test(relPath);
+}
 
 const ENFORCE_TEST_RE =
   /\b(abort|fail[_-]?closed|timeout|exceed|spawn|max[_-]?steps|enforcement|kill[_-]?run|cancel[_-]?run|no[_-]?continue|terminated?\s+due\s+to)\b/i;
@@ -186,7 +193,7 @@ function collectSpawnCapability(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skipExamplesAndScanNoise(r)) continue;
     // Docs/marketing alone must not force recursion/delegation bounds.
     if (DOC_ONLY_EXT_RE.test(r)) continue;
     const text = readText(f, 80_000) || "";
@@ -240,7 +247,7 @@ function detectScopeSignals(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (skipExamplesAndScanNoise(r)) continue;
     if (AGENT_PATH_RE.test(r)) {
       agentRefs.push(r);
     }

@@ -186,8 +186,8 @@ const CONTROL_EVIDENCE_DIR_RE =
 /** Docusaurus / static-site blog trees (not a product `blog/` app). */
 const SITE_BLOG_RE = /(^|[/\\])site[/\\]blog([/\\]|$)/i;
 const CONTROL_EVIDENCE_BASENAME_RE =
-  /(^|[/\\])(README|AGENTS|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.[a-z0-9]+)?$/i;
-const SKILL_MD_RE = /(^|[/\\])SKILL(\.[a-z0-9]+)?$/i;
+  /(^|[/\\])(README|AGENTS|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.(md|markdown|rst|txt|adoc))?$/i;
+const SKILL_MD_RE = /(^|[/\\])SKILL\.md$/i;
 const TEMPLATE_DIR_RE = /(^|[/\\])templates([/\\]|$)/i;
 const GITHUB_WORKFLOWS_RE = /(^|[/\\])\.github[/\\]workflows([/\\]|$)/i;
 const GITHUB_DIR_RE = /(^|[/\\])\.github([/\\]|$)/i;
@@ -199,7 +199,7 @@ export type ControlEvidenceSkipOpts = {
 
 /**
  * Paths that must not count as *control* evidence (docs, examples, site/blog,
- * nested README/AGENTS/CHANGELOG, plugin SKILL.md, `.github`). Still walked
+ * nested README/AGENTS/CHANGELOG documentation filenames, plugin SKILL.md, `.github`). Still walked
  * for secrets — do not add these to SKIP_DIRS. Nested template READMEs
  * still count (platform scaffolding). CI collectors should pass
  * `{ allowGithubWorkflows: true }` or use

@@ -267,6 +267,25 @@ function main() {
   if (isSkippedScanRelPath("docs/dpia.md")) {
     throw new Error("scope scans must still visit docs/");
   }
+  if (isSkippedControlEvidenceRelPath("src/agents.py")) {
+    throw new Error("src/agents.py must still count as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath("app/security.ts")) {
+    throw new Error("app/security.ts must still count as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath("src/skill.py")) {
+    throw new Error("src/skill.py must still count as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("packages/foo/SECURITY.md")) {
+    throw new Error("nested SECURITY.md must not count as control evidence");
+  }
+  if (
+    isSkippedControlEvidenceRelPathAllowingGithubWorkflows(
+      ".github/workflows/security.yml",
+    )
+  ) {
+    throw new Error("CI collectors must still see .github/workflows");
+  }
 
   console.log("walk-skip-assessment smoke OK");
 }

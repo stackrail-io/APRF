@@ -275,6 +275,37 @@ async function main() {
       );
     }
 
+    const tWf = join(root, "t-wf");
+    mkdirSync(join(tWf, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tWf, ".github", "workflows", "policy-check.yml"),
+      "name: policy-check\non:\n  pull_request:\njobs:\n  opa-test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: conftest test policies --policy tool_access\n",
+      "utf8",
+    );
+    const outWf = join(root, "out-wf");
+    mkdirSync(join(outWf, "imports", "policy-as-code"), { recursive: true });
+    writeFileSync(
+      join(outWf, "imports", "policy-as-code", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outWf);
+    const rWf = await run(tWf, outWf);
+    if (
+      !rWf.signals.toolModelAccess.refs.some((r) =>
+        r.includes(".github/workflows/policy-check.yml"),
+      )
+    ) {
+      throw new Error(
+        `policy-as-code must cite .github/workflows: ${JSON.stringify(rWf.signals)}`,
+      );
+    }
+    if (rWf.summary.statusHint === "not_applicable") {
+      throw new Error(
+        `workflow tool_access must override present=false N/A: ${JSON.stringify(rWf.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor policy-as-code smoke OK");
   } finally {
     for (const d of dirs) {

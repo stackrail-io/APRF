@@ -38,7 +38,7 @@ const DETECTOR_ID = "repo-ai-deletion-export";
 const INVENTORY_MAX_AGE_DAYS = 90;
 
 const PATH_RE =
-  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge))/i;
+  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge|export).{0,40}ai[\s_-]*logs?)/i;
 
 const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
@@ -265,6 +265,8 @@ export function buildAiDeletionExportReport(opts: {
   if (
     !opts.deletionSignals &&
     !opts.signals.procedure.found &&
+    !opts.signals.aiMemoryScope.found &&
+    !opts.signals.aiLogScope.found &&
     !opts.imported.found
   ) {
     statusHint = absentSurfaceStatus(
@@ -284,6 +286,7 @@ export function buildAiDeletionExportReport(opts: {
   } else if (
     opts.signals.procedure.found ||
     opts.signals.aiMemoryScope.found ||
+    opts.signals.aiLogScope.found ||
     opts.imported.found
   ) {
     statusHint = "partial";

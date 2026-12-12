@@ -268,6 +268,19 @@ async function main() {
       );
     }
 
+    const tCharts = join(root, "t-charts");
+    mkdirSync(join(tCharts, "tests", "evals", "charts"), { recursive: true });
+    writeFileSync(
+      join(tCharts, "tests", "evals", "charts", "promptfooconfig.yaml"),
+      "prompts:\n  - file://prompt.txt\nproviders:\n  - openai:gpt-4o-mini\n",
+    );
+    const rCharts = await run(tCharts, join(root, "o-charts"));
+    if (!rCharts.signals.suites.found) {
+      throw new Error(
+        `tests/evals/charts/promptfooconfig.yaml must count as an eval suite: ${JSON.stringify(rCharts.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -562,6 +562,27 @@ def test_abort_on_spawn_depth():
     );
   }
 
+  {
+    const target = tmp("aprf-agn2-gha-t-");
+    mkdirSync(join(target, ".github", "actions", "agents"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(target, ".github", "actions", "agents", "action.yml"),
+      "name: agent-loop\nruns:\n  using: node20\n# create_react_agent\nspawn_subagent: true\n",
+      "utf8",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-gha-o-"));
+    assert(
+      r.summary.inScope === true,
+      `.github/actions/agents must put AGN-M2 in scope: ${JSON.stringify(r.summary)} refs=${JSON.stringify(r.signals)}`,
+    );
+    assert(
+      r.summary.spawnDepthApplicable === true,
+      `.github/actions spawn_subagent must set spawn applicable: ${JSON.stringify(r.summary)}`,
+    );
+  }
+
   console.log("agent-loop-limits smoke OK");
 }
 
