@@ -169,6 +169,26 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tDelMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-mem-"));
+  mkdirSync(join(tDelMem, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tDelMem, "privacy", "retention.md"),
+    "Delete AI memory for the selected user.\n",
+    "utf8",
+  );
+  const outDelMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-mem-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tDelMem,
+    outputDir: outDelMem,
+  });
+  const rDelMem = readReport(outDelMem);
+  if (!rDelMem.signals.procedure.found) {
+    throw new Error(
+      `Delete AI memory must count as a procedure: ${JSON.stringify(rDelMem)}`,
+    );
+  }
+
   const tExportAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-xai-"));
   mkdirSync(join(tExportAiLogs, "privacy"), { recursive: true });
   writeFileSync(
@@ -246,6 +266,26 @@ Sample tenant purge records completion time.
   if (rJsAiLogs.signals.procedure.found) {
     throw new Error(
       `JS module export must not count as a deletion procedure: ${JSON.stringify(rJsAiLogs)}`,
+    );
+  }
+
+  const tReexport = mkdtempSync(join(tmpdir(), "aprf-prim2del-reex-"));
+  mkdirSync(join(tReexport, "src"), { recursive: true });
+  writeFileSync(
+    join(tReexport, "src", "index.ts"),
+    `export * from './ai-logs.js';\nexport { flush } from './ai-logs.js';\n`,
+    "utf8",
+  );
+  const outReexport = mkdtempSync(join(tmpdir(), "aprf-prim2del-reex-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tReexport,
+    outputDir: outReexport,
+  });
+  const rReexport = readReport(outReexport);
+  if (rReexport.signals.procedure.found) {
+    throw new Error(
+      `JS re-export of ai-logs must not count as a deletion procedure: ${JSON.stringify(rReexport)}`,
     );
   }
 
