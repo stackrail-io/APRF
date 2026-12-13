@@ -118,6 +118,22 @@ async function main() {
       );
     }
 
+    const tMod = join(root, "t-moderate");
+    mkdirSync(join(tMod, "api", "server"), { recursive: true });
+    writeFileSync(
+      join(tMod, "api", "server", "moderateText.js"),
+      "export async function moderateText(text) {\n  return azureContentSafety.analyze(text);\n}\n",
+    );
+    const rMod = await run(tMod, join(root, "o-moderate"));
+    if (
+      rMod.summary.statusHint !== "partial" ||
+      rMod.summary.safM1Satisfied !== false
+    ) {
+      throw new Error(
+        `moderateText.js must count for SAF-M1: ${JSON.stringify(rMod.summary)} ${JSON.stringify(rMod.signals)}`,
+      );
+    }
+
     console.log("ai-harm-policy smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

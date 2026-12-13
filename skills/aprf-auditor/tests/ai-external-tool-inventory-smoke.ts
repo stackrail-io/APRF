@@ -164,6 +164,23 @@ async function main() {
       );
     }
 
+    const tWf = join(root, "t-wf");
+    mkdirSync(join(tWf, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(tWf, ".github", "workflows", "mcp.yml"),
+      "name: mcp\non: push\njobs:\n  pin:\n    steps:\n      - run: echo mcpServers tool_registry version_pin\n",
+    );
+    const rWf = await run(tWf, join(root, "o-wf"));
+    if (
+      rWf.signals.mcp.found ||
+      rWf.signals.toolRegistry.found ||
+      rWf.signals.versionPin.found
+    ) {
+      throw new Error(
+        `.github/workflows must not count for SCI-M2: ${JSON.stringify(rWf.signals)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-external-tool-inventory smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -16,7 +16,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -98,7 +98,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
-  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {

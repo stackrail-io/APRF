@@ -15,7 +15,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -106,7 +106,7 @@ function importDir(ctx: CollectorContext): string {
 function collectScanRefs(
   targetPath: string,
   maxFiles: number,
-  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 ): {
   preCommit: string[];
   ci: string[];

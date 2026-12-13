@@ -15,6 +15,7 @@ import type {
 import { ensureDir, listImportFiles, readText, redact, walkCap,
   walkTruncatedSinceCap,
   absentSurfaceStatus,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 } from "./lib/fs.ts";
 import { collectRefs } from "./lib/collect-refs.ts";
 import {
@@ -264,18 +265,21 @@ export const aiVerifyOnDeployCollector: Collector = {
       maxFiles,
       (p, t) => VERIFY_DEPLOY_RE.test(p) || VERIFY_DEPLOY_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const rejectRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => UNSIGNED_REJECT_RE.test(p) || UNSIGNED_REJECT_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
     const promoteRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
       (p, t) => PROMOTE_GATE_RE.test(p) || PROMOTE_GATE_RE.test(t),
       10,
+      isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
     );
 
     const report = buildAiVerifyOnDeployReport({

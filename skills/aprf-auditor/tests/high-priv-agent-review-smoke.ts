@@ -159,6 +159,89 @@ async function main() {
       );
     }
 
+    const coveragePass = {
+      measuredAt: new Date().toISOString(),
+      highPrivilegeAgentIdentitiesPresent: false,
+      everyHighPrivilegeAgentReviewedWithin90Days: true,
+      revokeOrScopeReductionInLastTwoCyclesOrAttestedNoneWarranted: true,
+    };
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "agents.md"),
+      "high-privilege-agent inventory\n",
+      "utf8",
+    );
+    const outDocs = join(root, "out-docs");
+    mkdirSync(join(outDocs, "imports", "high-priv-agent-review"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outDocs, "imports", "high-priv-agent-review", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outDocs);
+    const rDocs = await run(tDocs, outDocs);
+    if (rDocs.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocs.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+    if (
+      rDocs.signals.highPrivInventory.refs.some((r) =>
+        r.includes("docs/agents.md"),
+      )
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocs.signals.highPrivInventory.refs)}`,
+      );
+    }
+
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "review"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "review", "action.yml"),
+      "high-privilege-agent\n",
+      "utf8",
+    );
+    const outActions = join(root, "out-actions");
+    mkdirSync(join(outActions, "imports", "high-priv-agent-review"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "high-priv-agent-review", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outActions);
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions high-priv inventory must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
+      );
+    }
+    if (
+      rActions.signals.highPrivInventory.refs.some((r) =>
+        r.includes(".github/actions/review/action.yml"),
+      )
+    ) {
+      throw new Error(
+        `.github/actions must not be a control-evidence ref: ${JSON.stringify(rActions.signals.highPrivInventory.refs)}`,
+      );
+    }
+
     console.log("aprf-auditor high-priv-agent-review smoke OK");
   } finally {
     for (const d of dirs) {

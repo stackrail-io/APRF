@@ -14,7 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   listImportFiles,
   readText,
   redact,
@@ -96,7 +96,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
-  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -168,7 +168,7 @@ function detectCiGate(targetPath: string, maxFiles: number) {
       extensions: [".yml", ".yaml"],
     })) {
       const r = rel(targetPath, f);
-      if (isSkippedControlEvidenceRelPath(r)) continue;
+      if (isSkippedControlEvidenceRelPathAllowingGithubWorkflows(r)) continue;
       const text = readText(f) || "";
       if (
         CI_GATE_RE.test(text) &&

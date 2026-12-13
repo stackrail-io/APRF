@@ -259,6 +259,19 @@ async function main() {
       );
     }
 
+    const tFaiss = join(root, "t-faiss");
+    mkdirSync(join(tFaiss, "src"), { recursive: true });
+    writeFileSync(
+      join(tFaiss, "src", "rag.py"),
+      "from langchain.vectorstores import FAISS\nstore = FAISS.from_documents(docs, embeddings)  # local vector store\n",
+    );
+    const rFaiss = await run(tFaiss, join(root, "o-faiss"));
+    if (rFaiss.summary.statusHint === "partial") {
+      throw new Error(
+        `generic vector store must not PARTIAL INF-M1: ${JSON.stringify(rFaiss)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-public-exposure-scan smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

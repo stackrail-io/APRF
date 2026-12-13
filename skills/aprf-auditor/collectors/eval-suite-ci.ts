@@ -16,7 +16,7 @@ import {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   listImportFiles,
   readText,
   redact,
@@ -50,10 +50,37 @@ const CI_TRIGGER_RE =
 const EVAL_WORKFLOW_TOKEN_RE =
   /(^|[/\\._-])(eval|evals|promptfoo|redteam)([/\\._-]|$)/i;
 
+/** Helm packaging trees (e.g. `helm/chart/promptfoo`) — not `tests/evals/charts/`. */
+const HELM_CHART_RE = /(^|[/\\])helm([/\\]|$)/i;
+
+/** Directory trees that hold versioned offline suites (`tests/evals`, `evals/`). */
+const EVAL_SUITE_DIR_RE =
+  /(^|[/\\])(evals|eval-suite|eval_suite)([/\\]|$)/i;
+
 /** Root/config filenames that declare suites even when "promptfoo" is followed by "config". */
 function isEvalConfigFile(path: string): boolean {
   return /(^|[/\\])(promptfooconfig|promptfoo\.config|evalconfig)(\.[^/\\]+)?$/i.test(
     path,
+  );
+}
+
+function isHelmChartPath(path: string): boolean {
+  return HELM_CHART_RE.test(path);
+}
+
+function isEvalSuitePath(path: string): boolean {
+  if (isHelmChartPath(path)) return false;
+  if (isEvalConfigFile(path)) return true;
+  if (EVAL_SUITE_DIR_RE.test(path)) return true;
+  return SUITE_RE.test(path);
+}
+
+function isEvalSuiteEvidence(path: string, text: string): boolean {
+  if (isHelmChartPath(path)) return false;
+  if (isEvalSuitePath(path)) return true;
+  return (
+    SUITE_RE.test(text) &&
+    (EVAL_WORKFLOW_TOKEN_RE.test(path) || isEvalConfigFile(path))
   );
 }
 
@@ -133,7 +160,7 @@ function collectRefs(
   });
   for (const f of files) {
     const r = rel(targetPath, f);
-    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (isSkippedControlEvidenceRelPathAllowingGithubWorkflows(r)) continue;
     const text = readText(f, 80_000) || "";
     if (match(r, text)) refs.push(r);
     if (refs.length >= limit) break;
@@ -146,11 +173,15 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
     collectRefs(
       targetPath,
       maxFiles,
-      (path, text) =>
-        EVAL_WORKFLOW_TOKEN_RE.test(path) ||
-        SUITE_RE.test(path) ||
-        isEvalConfigFile(path) ||
-        /\b(promptfoo|redteam|eval[\s_-]*suite|npx promptfoo)\b/i.test(text),
+      (path, text) => {
+        if (isHelmChartPath(path)) return false;
+        return (
+          EVAL_WORKFLOW_TOKEN_RE.test(path) ||
+          isEvalSuitePath(path) ||
+          isEvalConfigFile(path) ||
+          /\b(promptfoo|redteam|eval[\s_-]*suite|npx promptfoo)\b/i.test(text)
+        );
+      },
       5,
     ).length > 0
   );
@@ -365,10 +396,7 @@ export const evalSuiteCiCollector: Collector = {
     const suiteRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (path, text) =>
-        SUITE_RE.test(path) ||
-        (SUITE_RE.test(text) &&
-          (EVAL_WORKFLOW_TOKEN_RE.test(path) || isEvalConfigFile(path))),
+      (path, text) => isEvalSuiteEvidence(path, text),
     );
     const journeyRefs = collectRefs(
       ctx.targetPath,

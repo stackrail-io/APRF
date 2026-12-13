@@ -156,6 +156,88 @@ async function main() {
       );
     }
 
+    const coveragePass = {
+      measuredAt: new Date().toISOString(),
+      sensitiveDocumentClassesPresent: false,
+      sensitiveDocumentClassesEnumerated: true,
+      inventoryMatchesProductionClasses: true,
+      unauthorizedClassAccessDeniedInTests: true,
+    };
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "classes.md"),
+      "sensitive-document class inventory\n",
+      "utf8",
+    );
+    const outDocs = join(root, "out-docs");
+    mkdirSync(join(outDocs, "imports", "sensitive-doc-abac"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outDocs, "imports", "sensitive-doc-abac", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outDocs);
+    const rDocs = await run(tDocs, outDocs);
+    if (rDocs.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocs.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+    if (
+      rDocs.signals.classInventory.refs.some((r) =>
+        r.includes("docs/classes.md"),
+      )
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocs.signals.classInventory.refs)}`,
+      );
+    }
+
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "abac"), { recursive: true });
+    writeFileSync(
+      join(tActions, ".github", "actions", "abac", "action.yml"),
+      "sensitive-document class inventory\n",
+      "utf8",
+    );
+    const outActions = join(root, "out-actions");
+    mkdirSync(join(outActions, "imports", "sensitive-doc-abac"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "sensitive-doc-abac", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outActions);
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions class inventory must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
+      );
+    }
+    if (
+      rActions.signals.classInventory.refs.some((r) =>
+        r.includes(".github/actions/abac/action.yml"),
+      )
+    ) {
+      throw new Error(
+        `.github/actions must not be a control-evidence ref: ${JSON.stringify(rActions.signals.classInventory.refs)}`,
+      );
+    }
+
     console.log("aprf-auditor sensitive-doc-abac smoke OK");
   } finally {
     for (const d of dirs) {

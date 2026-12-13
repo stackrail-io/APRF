@@ -10,6 +10,7 @@ import {
   configureWalkSkipForCollect,
   DEFAULT_MAX_FILES,
   isSkippedControlEvidenceRelPath,
+  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
   isSkippedScanRelPath,
   lastWalkMeta,
   rel,
@@ -221,8 +222,26 @@ function main() {
   if (!isSkippedControlEvidenceRelPath(".github/ISSUE_TEMPLATE/bug.yml")) {
     throw new Error("issue templates must be skipped as control evidence");
   }
-  if (isSkippedControlEvidenceRelPath(".github/workflows/eval.yml")) {
-    throw new Error("workflows must still count as control evidence");
+  if (!isSkippedControlEvidenceRelPath(".github/workflows/eval.yml")) {
+    throw new Error("workflows must not count as control evidence by default");
+  }
+  if (isSkippedControlEvidenceRelPathAllowingGithubWorkflows(".github/workflows/eval.yml")) {
+    throw new Error("CI collectors must still see workflows");
+  }
+  if (!isSkippedControlEvidenceRelPath("site/blog/post.md")) {
+    throw new Error("site/blog must be skipped as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("plugins/aprf/SKILL.md")) {
+    throw new Error("plugin SKILL.md must be skipped as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("packages/foo/README.md")) {
+    throw new Error("nested README must not count as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("packages/foo/AGENTS.md")) {
+    throw new Error("nested AGENTS.md must not count as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("packages/foo/CHANGELOG.md")) {
+    throw new Error("nested CHANGELOG must not count as control evidence");
   }
   if (isSkippedScanRelPath("examples/secret.env")) {
     throw new Error("walk must still visit examples/ for secrets");
@@ -247,6 +266,25 @@ function main() {
   }
   if (isSkippedScanRelPath("docs/dpia.md")) {
     throw new Error("scope scans must still visit docs/");
+  }
+  if (isSkippedControlEvidenceRelPath("src/agents.py")) {
+    throw new Error("src/agents.py must still count as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath("app/security.ts")) {
+    throw new Error("app/security.ts must still count as control evidence");
+  }
+  if (isSkippedControlEvidenceRelPath("src/skill.py")) {
+    throw new Error("src/skill.py must still count as control evidence");
+  }
+  if (!isSkippedControlEvidenceRelPath("packages/foo/SECURITY.md")) {
+    throw new Error("nested SECURITY.md must not count as control evidence");
+  }
+  if (
+    isSkippedControlEvidenceRelPathAllowingGithubWorkflows(
+      ".github/workflows/security.yml",
+    )
+  ) {
+    throw new Error("CI collectors must still see .github/workflows");
   }
 
   console.log("walk-skip-assessment smoke OK");

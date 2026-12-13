@@ -197,6 +197,90 @@ async function main() {
       throw new Error("weak N/A+coverage must not satisfy AUTHZ-M3");
     }
 
+    const coveragePass = {
+      measuredAt: new Date().toISOString(),
+      productionAgentOrAutomationIdentitiesPresent: false,
+      identitiesInRoleMatrixWithNonAdminDefaultPct: 100,
+      accessReviewWithin90Days: true,
+      unexplainedPrivilegeEscalations: 0,
+    };
+
+    const tDocs = join(root, "t-docs");
+    mkdirSync(join(tDocs, "docs"), { recursive: true });
+    writeFileSync(
+      join(tDocs, "docs", "identities.md"),
+      "agent_identity inventory\n",
+      "utf8",
+    );
+    const outDocs = join(root, "out-docs");
+    mkdirSync(join(outDocs, "imports", "agent-role-matrix"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outDocs, "imports", "agent-role-matrix", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outDocs);
+    const rDocs = await run(tDocs, outDocs);
+    if (rDocs.summary.statusHint === "not_applicable") {
+      throw new Error("docs inventory must override present=false N/A");
+    }
+    if (rDocs.summary.statusHint !== "partial") {
+      throw new Error(
+        `docs inventory must not unlock PASS: ${JSON.stringify(rDocs.summary)}`,
+      );
+    }
+    if (
+      rDocs.signals.agentIdentities.refs.some((r) =>
+        r.includes("docs/identities.md"),
+      )
+    ) {
+      throw new Error(
+        `docs/ must not be a control-evidence ref: ${JSON.stringify(rDocs.signals.agentIdentities.refs)}`,
+      );
+    }
+
+    const tActions = join(root, "t-actions");
+    mkdirSync(join(tActions, ".github", "actions", "roles"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(tActions, ".github", "actions", "roles", "action.yml"),
+      "agent_identity\n",
+      "utf8",
+    );
+    const outActions = join(root, "out-actions");
+    mkdirSync(join(outActions, "imports", "agent-role-matrix"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(outActions, "imports", "agent-role-matrix", "coverage.json"),
+      JSON.stringify(coveragePass),
+      "utf8",
+    );
+    dirs.push(outActions);
+    const rActions = await run(tActions, outActions);
+    if (rActions.summary.statusHint === "not_applicable") {
+      throw new Error(
+        ".github/actions agent identities must override present=false N/A",
+      );
+    }
+    if (rActions.summary.statusHint !== "partial") {
+      throw new Error(
+        `.github/actions inventory must not unlock PASS: ${JSON.stringify(rActions.summary)}`,
+      );
+    }
+    if (
+      rActions.signals.agentIdentities.refs.some((r) =>
+        r.includes(".github/actions/roles/action.yml"),
+      )
+    ) {
+      throw new Error(
+        `.github/actions must not be a control-evidence ref: ${JSON.stringify(rActions.signals.agentIdentities.refs)}`,
+      );
+    }
+
     console.log("aprf-auditor agent-role-matrix smoke OK");
   } finally {
     for (const d of dirs) {

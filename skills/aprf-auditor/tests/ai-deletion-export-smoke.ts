@@ -124,6 +124,256 @@ Sample tenant purge records completion time.
     throw new Error(`expected fail on SLA miss, got ${r3.summary.statusHint}`);
   }
 
+  const tExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-"));
+  mkdirSync(join(tExport, "src"), { recursive: true });
+  writeFileSync(
+    join(tExport, "src", "app.ts"),
+    `export function deletePdf(id: string) {\n  return id;\n}\nconst store = "in-memory vector store";\n`,
+    "utf8",
+  );
+  const outExport = mkdtempSync(join(tmpdir(), "aprf-prim2del-export-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExport,
+    outputDir: outExport,
+  });
+  const rExport = readReport(outExport);
+  if (rExport.summary.statusHint === "partial") {
+    throw new Error(
+      `JS export / generic delete must not PARTIAL PRI-M2: ${JSON.stringify(rExport)}`,
+    );
+  }
+
+  const tLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-"));
+  mkdirSync(join(tLogs, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tLogs, "privacy", "retention.md"),
+    "Delete AI logs for the selected user.\n",
+    "utf8",
+  );
+  const outLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-logs-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tLogs,
+    outputDir: outLogs,
+  });
+  const rLogs = readReport(outLogs);
+  if (rLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `Delete AI logs in privacy/retention.md must not be N/A: ${JSON.stringify(rLogs)}`,
+    );
+  }
+  if (!rLogs.signals.procedure.found) {
+    throw new Error(
+      `Delete AI logs must count as a procedure: ${JSON.stringify(rLogs)}`,
+    );
+  }
+
+  const tDelMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-mem-"));
+  mkdirSync(join(tDelMem, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tDelMem, "privacy", "retention.md"),
+    "Delete AI memory for the selected user.\n",
+    "utf8",
+  );
+  const outDelMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-mem-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tDelMem,
+    outputDir: outDelMem,
+  });
+  const rDelMem = readReport(outDelMem);
+  if (!rDelMem.signals.procedure.found) {
+    throw new Error(
+      `Delete AI memory must count as a procedure: ${JSON.stringify(rDelMem)}`,
+    );
+  }
+
+  const tExportAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-xai-"));
+  mkdirSync(join(tExportAiLogs, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tExportAiLogs, "privacy", "retention.md"),
+    "Export AI logs for the selected user.\n",
+    "utf8",
+  );
+  const outExportAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-xai-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExportAiLogs,
+    outputDir: outExportAiLogs,
+  });
+  const rExportAiLogs = readReport(outExportAiLogs);
+  if (!rExportAiLogs.signals.procedure.found) {
+    throw new Error(
+      `Export AI logs must count as a procedure: ${JSON.stringify(rExportAiLogs)}`,
+    );
+  }
+
+  const tExportMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-xmem-"));
+  mkdirSync(join(tExportMem, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tExportMem, "privacy", "retention.md"),
+    "Export AI memory for the selected user.\n",
+    "utf8",
+  );
+  const outExportMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-xmem-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExportMem,
+    outputDir: outExportMem,
+  });
+  const rExportMem = readReport(outExportMem);
+  if (!rExportMem.signals.procedure.found) {
+    throw new Error(
+      `Export AI memory must count as a procedure: ${JSON.stringify(rExportMem)}`,
+    );
+  }
+
+  const tPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-"));
+  mkdirSync(join(tPromptLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tPromptLogs, "src", "retention.py"),
+    "prompt logs are retained for 30 days\n",
+    "utf8",
+  );
+  const outPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tPromptLogs,
+    outputDir: outPromptLogs,
+  });
+  const rPromptLogs = readReport(outPromptLogs);
+  if (rPromptLogs.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `prompt logs scope must not be N/A: ${JSON.stringify(rPromptLogs)}`,
+    );
+  }
+
+  const tRetention = mkdtempSync(join(tmpdir(), "aprf-prim2del-ret-"));
+  mkdirSync(join(tRetention, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tRetention, "privacy", "retention.md"),
+    "AI logs retention: 30 days.\n",
+    "utf8",
+  );
+  const outRetention = mkdtempSync(join(tmpdir(), "aprf-prim2del-ret-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tRetention,
+    outputDir: outRetention,
+  });
+  const rRetention = readReport(outRetention);
+  if (rRetention.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `AI logs retention must not be N/A: ${JSON.stringify(rRetention)}`,
+    );
+  }
+  if (!rRetention.signals.aiLogScope.found) {
+    throw new Error(
+      `AI logs retention must set log scope: ${JSON.stringify(rRetention)}`,
+    );
+  }
+
+  const tChat = mkdtempSync(join(tmpdir(), "aprf-prim2del-chat-"));
+  mkdirSync(join(tChat, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tChat, "privacy", "purge-chat-history.md"),
+    "Remove old records after user requests it.\n",
+    "utf8",
+  );
+  const outChat = mkdtempSync(join(tmpdir(), "aprf-prim2del-chat-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tChat,
+    outputDir: outChat,
+  });
+  const rChat = readReport(outChat);
+  if (rChat.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `purge-chat-history.md must not be N/A: ${JSON.stringify(rChat)}`,
+    );
+  }
+
+  const tJsAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-jsai-"));
+  mkdirSync(join(tJsAiLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tJsAiLogs, "src", "app.ts"),
+    `export const message = "AI logs";\n`,
+    "utf8",
+  );
+  const outJsAiLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-jsai-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tJsAiLogs,
+    outputDir: outJsAiLogs,
+  });
+  const rJsAiLogs = readReport(outJsAiLogs);
+  if (rJsAiLogs.signals.procedure.found) {
+    throw new Error(
+      `JS module export must not count as a deletion procedure: ${JSON.stringify(rJsAiLogs)}`,
+    );
+  }
+
+  const tIsolated = mkdtempSync(join(tmpdir(), "aprf-prim2del-isol-"));
+  mkdirSync(join(tIsolated, "src"), { recursive: true });
+  writeFileSync(
+    join(tIsolated, "src", "app.ts"),
+    `const message = "AI logs";\n`,
+    "utf8",
+  );
+  const outIsolated = mkdtempSync(join(tmpdir(), "aprf-prim2del-isol-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tIsolated,
+    outputDir: outIsolated,
+  });
+  const rIsolated = readReport(outIsolated);
+  if (rIsolated.summary.statusHint !== "not_applicable") {
+    throw new Error(
+      `isolated "AI logs" string must stay N/A: ${JSON.stringify(rIsolated)}`,
+    );
+  }
+
+  const tReexport = mkdtempSync(join(tmpdir(), "aprf-prim2del-reex-"));
+  mkdirSync(join(tReexport, "src"), { recursive: true });
+  writeFileSync(
+    join(tReexport, "src", "index.ts"),
+    `export * from './ai-logs.js';\nexport { flush } from './ai-logs.js';\n`,
+    "utf8",
+  );
+  const outReexport = mkdtempSync(join(tmpdir(), "aprf-prim2del-reex-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tReexport,
+    outputDir: outReexport,
+  });
+  const rReexport = readReport(outReexport);
+  if (rReexport.signals.procedure.found) {
+    throw new Error(
+      `JS re-export of ai-logs must not count as a deletion procedure: ${JSON.stringify(rReexport)}`,
+    );
+  }
+
+  const tToolLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-tool-"));
+  mkdirSync(join(tToolLogs, "src"), { recursive: true });
+  writeFileSync(
+    join(tToolLogs, "src", "app.py"),
+    "tool logs are written to /var/log/app.log\n",
+    "utf8",
+  );
+  const outToolLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-tool-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tToolLogs,
+    outputDir: outToolLogs,
+  });
+  const rToolLogs = readReport(outToolLogs);
+  if (rToolLogs.summary.statusHint !== "not_applicable") {
+    throw new Error(
+      `generic tool logs must stay N/A: ${JSON.stringify(rToolLogs)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

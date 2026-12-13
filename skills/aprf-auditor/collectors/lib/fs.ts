@@ -183,23 +183,55 @@ export function isSkippedScanRelPath(relPath: string): boolean {
 
 const CONTROL_EVIDENCE_DIR_RE =
   /(^|[/\\])(docs|documentation|examples|example)([/\\]|$)/i;
-const CONTROL_EVIDENCE_ROOT_FILE_RE =
-  /^(README|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.[a-z0-9]+)?$/i;
+/** Docusaurus / static-site blog trees (not a product `blog/` app). */
+const SITE_BLOG_RE = /(^|[/\\])site[/\\]blog([/\\]|$)/i;
+const CONTROL_EVIDENCE_BASENAME_RE =
+  /(^|[/\\])(README|AGENTS|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.(md|markdown|rst|txt|adoc))?$/i;
+const SKILL_MD_RE = /(^|[/\\])SKILL\.md$/i;
+const TEMPLATE_DIR_RE = /(^|[/\\])templates([/\\]|$)/i;
 const GITHUB_WORKFLOWS_RE = /(^|[/\\])\.github[/\\]workflows([/\\]|$)/i;
 const GITHUB_DIR_RE = /(^|[/\\])\.github([/\\]|$)/i;
 
+export type ControlEvidenceSkipOpts = {
+  /** CI collectors may treat `.github/workflows` as evidence. Default: skip. */
+  allowGithubWorkflows?: boolean;
+};
+
 /**
- * Paths that must not count as *control* evidence (docs, examples, issue
- * templates). Still walked for secrets — do not add these to SKIP_DIRS.
+ * Paths that must not count as *control* evidence (docs, examples, site/blog,
+ * nested README/AGENTS/CHANGELOG documentation filenames, plugin SKILL.md, `.github`). Still walked
+ * for secrets — do not add these to SKIP_DIRS. Nested template READMEs
+ * still count (platform scaffolding). CI collectors should pass
+ * `{ allowGithubWorkflows: true }` or use
+ * `isSkippedControlEvidenceRelPathAllowingGithubWorkflows`.
  */
-export function isSkippedControlEvidenceRelPath(relPath: string): boolean {
+export function isSkippedControlEvidenceRelPath(
+  relPath: string,
+  opts?: ControlEvidenceSkipOpts,
+): boolean {
   if (isSkippedScanRelPath(relPath)) return true;
   const n = relPath.replace(/\\/g, "/");
-  if (CONTROL_EVIDENCE_DIR_RE.test(n) || CONTROL_EVIDENCE_ROOT_FILE_RE.test(n)) {
+  if (CONTROL_EVIDENCE_DIR_RE.test(n) || SITE_BLOG_RE.test(n)) return true;
+  if (SKILL_MD_RE.test(n)) return true;
+  if (CONTROL_EVIDENCE_BASENAME_RE.test(n) && !TEMPLATE_DIR_RE.test(n)) {
     return true;
   }
-  if (GITHUB_DIR_RE.test(n) && !GITHUB_WORKFLOWS_RE.test(n)) return true;
+  if (GITHUB_DIR_RE.test(n)) {
+    if (opts?.allowGithubWorkflows && GITHUB_WORKFLOWS_RE.test(n)) {
+      return false;
+    }
+    return true;
+  }
   return false;
+}
+
+/** Skip docs/examples/README noise but keep `.github/workflows` as evidence. */
+export function isSkippedControlEvidenceRelPathAllowingGithubWorkflows(
+  relPath: string,
+): boolean {
+  return isSkippedControlEvidenceRelPath(relPath, {
+    allowGithubWorkflows: true,
+  });
 }
 
 /** Absolute dirs pruned for the current collect run (e.g. --out under --target). */

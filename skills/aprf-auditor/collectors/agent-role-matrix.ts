@@ -250,7 +250,11 @@ export function buildAgentRoleMatrixReport(opts: {
     !surfaceProvedForNaOverride;
   const scopePresent =
     opts.imported.productionAgentOrAutomationIdentitiesPresent === true;
-  const surfaceOk = gateSignalsPresent || scopePresent;
+  // PASS needs control-evidence refs or present=true. Docs-only scope still
+  // overrides N/A and can fail on imported matrix/review metrics.
+  const controlEvidencePresent =
+    opts.agentIdentities.refs.length > 0 || scopePresent;
+  const surfaceOk = controlEvidencePresent;
 
   const matrixOk =
     opts.imported.identitiesInRoleMatrixWithNonAdminDefaultPct === 100;
@@ -294,12 +298,24 @@ export function buildAgentRoleMatrixReport(opts: {
     if (explicitFail) {
       statusHint = "fail";
       authzM3Satisfied = false;
-    } else if (matrixOk && reviewOk && escalationsOk && importFresh) {
+    } else if (
+      controlEvidencePresent &&
+      matrixOk &&
+      reviewOk &&
+      escalationsOk &&
+      importFresh &&
+      opts.imported.found
+    ) {
       statusHint = "pass";
       authzM3Satisfied = true;
     } else {
       statusHint = "partial";
       authzM3Satisfied = false;
+      if (opts.imported.found && !controlEvidencePresent) {
+        notes.push(
+          "Import must set productionAgentOrAutomationIdentitiesPresent=true (or discover in-repo agent/automation identity refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+        );
+      }
       if (!importFresh && opts.imported.found) {
         notes.push(
           "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-M3 PASS.",
@@ -341,6 +357,11 @@ export function buildAgentRoleMatrixReport(opts: {
   } else if (gateSignalsPresent || opts.imported.found) {
     statusHint = "partial";
     authzM3Satisfied = false;
+    if (opts.imported.found && !controlEvidencePresent) {
+      notes.push(
+        "Import must set productionAgentOrAutomationIdentitiesPresent=true (or discover in-repo agent/automation identity refs) — coverage metrics alone without an attested surface cannot unlock PASS.",
+      );
+    }
     if (opts.imported.found && !importFresh) {
       notes.push(
         "Import measuredAt older than 90 days (or missing) — required to unlock AUTHZ-M3 PASS.",
