@@ -525,6 +525,22 @@ jobs:
       );
     }
 
+    const tPrefixedAssigned = join(root, "t-prefixed-assigned");
+    mkdirSync(join(tPrefixedAssigned, "src"), { recursive: true });
+    writeFileSync(
+      join(tPrefixedAssigned, "src", "config.py"),
+      `config = r"""\n${"x".repeat(1000)}\nlabel = Example\n${fakeSk}\n"""\n`,
+    );
+    const rPrefixedAssigned = await run(
+      tPrefixedAssigned,
+      join(root, "o-prefixed-assigned"),
+    );
+    if (rPrefixedAssigned.summary.statusHint !== "fail") {
+      throw new Error(
+        `assigned r""" Example string must FAIL: ${JSON.stringify(rPrefixedAssigned.summary)} ${JSON.stringify(rPrefixedAssigned.embeddedFindings)}`,
+      );
+    }
+
     const tPlaceholderComment = join(root, "t-ph-comment");
     mkdirSync(join(tPlaceholderComment, "src"), { recursive: true });
     writeFileSync(

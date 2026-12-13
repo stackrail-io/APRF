@@ -273,7 +273,10 @@ function fullPemBody(text: string, index: number): boolean {
 }
 
 function isPythonDocstringOpen(lead: string, openAt: number): boolean {
-  const before = lead.slice(0, openAt).replace(/[ \t]+$/, "");
+  const before = lead
+    .slice(0, openAt)
+    .replace(/(^|[^A-Za-z0-9_])[rRbBuUfF]{1,2}$/, "$1")
+    .replace(/[ \t]+$/, "");
   if (before.length === 0) return true;
   const last = before[before.length - 1];
   if (last === "=" || last === "," || last === "[") {
