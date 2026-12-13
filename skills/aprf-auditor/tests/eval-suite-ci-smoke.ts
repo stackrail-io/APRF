@@ -281,6 +281,44 @@ async function main() {
       );
     }
 
+    const tClient = join(root, "t-client");
+    mkdirSync(join(tClient, "litellm", "evals"), { recursive: true });
+    writeFileSync(
+      join(tClient, "litellm", "evals", "eval.py"),
+      "class OpenAIEvalsClient:\n    def run(self):\n        return []\n",
+    );
+    const rClient = await run(tClient, join(root, "o-client"));
+    if (rClient.signals.suites.found || rClient.summary.evalSignalsPresent) {
+      throw new Error(
+        `litellm/evals OpenAI Evals client must not count as a suite: ${JSON.stringify(rClient)}`,
+      );
+    }
+
+    const tHarness = join(root, "t-harness");
+    mkdirSync(join(tHarness, "litellm", "evals"), { recursive: true });
+    mkdirSync(join(tHarness, "harness", "evaluation"), { recursive: true });
+    writeFileSync(
+      join(tHarness, "litellm", "evals", "eval.py"),
+      "class OpenAIEvalsClient:\n    pass\n",
+    );
+    writeFileSync(
+      join(tHarness, "harness", "evaluation", "suite.yaml"),
+      "eval_suite:\n  name: quality\n",
+    );
+    const rHarness = await run(tHarness, join(root, "o-harness"));
+    if (!rHarness.signals.suites.found) {
+      throw new Error(
+        `harness/evaluation must count as a suite: ${JSON.stringify(rHarness.signals)}`,
+      );
+    }
+    if (
+      rHarness.signals.suites.refs.some((ref) => ref.includes("litellm/evals"))
+    ) {
+      throw new Error(
+        `suite refs must not include litellm/evals: ${JSON.stringify(rHarness.signals.suites.refs)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

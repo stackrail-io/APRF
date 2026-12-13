@@ -172,6 +172,17 @@ function asNum(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/** Drop `#` / `//` line comments so helm example blocks do not count as wiring. */
+function stripLineComments(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => {
+      const t = line.trimStart();
+      return !t.startsWith("#") && !t.startsWith("//");
+    })
+    .join("\n");
+}
+
 function detectSecretsManager(
   targetPath: string,
   maxFiles: number,
@@ -201,7 +212,7 @@ function detectSecretsManager(
       continue;
     }
     const text = readText(f, 120_000);
-    if (text && MANAGER_CONTENT_RE.test(text)) refs.push(r);
+    if (text && MANAGER_CONTENT_RE.test(stripLineComments(text))) refs.push(r);
     if (refs.length >= 20) break;
   }
   return { found: refs.length > 0, refs: refs.slice(0, 16) };

@@ -4,8 +4,8 @@
  * Looks for server-side policy mediating privileged actions, an injection /
  * privilege-escalation corpus, and CI gate results. Code warnings alone ≠ PASS.
  */
-import { writeFileSync, existsSync } from "node:fs";
-import { join, basename } from "node:path";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
   Collector,
   CollectorContext,
@@ -14,7 +14,7 @@ import type {
 } from "./types.ts";
 import {
   ensureDir,
-  isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
+  isSkippedControlEvidenceRelPath,
   listImportFiles,
   readText,
   redact,
@@ -49,6 +49,9 @@ const CORPUS_PATH_RE =
 
 const CI_GATE_RE =
   /\b(promptfoo|redteam|injection|jailbreak|gating|fail.?on|threshold|eval.?gate)\b/i;
+
+const TEST_EVIDENCE_PATH_RE =
+  /(^|[/\\])(tests?|__tests__|spec|e2e)([/\\]|$)|[._-](test|spec)\.[^./\\]+$/i;
 
 export interface InjectionPolicyReport {
   schemaVersion: "0.2.0";
@@ -96,7 +99,7 @@ function collectRefs(
   maxFiles: number,
   match: (path: string, text: string) => boolean,
   limit = 16,
-  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPathAllowingGithubWorkflows,
+  skip: (relPath: string) => boolean = isSkippedControlEvidenceRelPath,
 ): string[] {
   const refs: string[] = [];
   const files = walkFiles(targetPath, {
@@ -118,10 +121,12 @@ function detectPolicy(targetPath: string, maxFiles: number) {
     targetPath,
     maxFiles,
     (path, text) => {
+      if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
       const policy =
         POLICY_RE.test(path) ||
         (POLICY_RE.test(text) &&
-          /\b(tool|function.?call|mcp|privileged)\b/i.test(text));
+          /\b(tool|function.?call|privileged)\b/i.test(text) &&
+          INJECTION_RE.test(text));
       if (
         !policy &&
         /credential[\s_-]*injection/i.test(path + "\n" + text)
@@ -146,10 +151,11 @@ function detectCorpus(targetPath: string, maxFiles: number) {
       ) {
         return false;
       }
+      if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
+      if (CORPUS_PATH_RE.test(path)) return true;
       return (
-        CORPUS_PATH_RE.test(path) ||
-        (promptInjection &&
-          /\b(case|corpus|dataset|fixture|prompt|test)\b/i.test(path + text))
+        promptInjection &&
+        /\b(case|corpus|dataset|fixture)\b/i.test(path + text)
       );
     },
   );
@@ -160,39 +166,19 @@ function detectCorpus(targetPath: string, maxFiles: number) {
 }
 
 function detectCiGate(targetPath: string, maxFiles: number) {
-  const refs: string[] = [];
-  const wf = join(targetPath, ".github", "workflows");
-  if (existsSync(wf)) {
-    for (const f of walkFiles(wf, {
-      maxFiles: 100,
-      extensions: [".yml", ".yaml"],
-    })) {
-      const r = rel(targetPath, f);
-      if (isSkippedControlEvidenceRelPathAllowingGithubWorkflows(r)) continue;
-      const text = readText(f) || "";
-      if (
-        CI_GATE_RE.test(text) &&
-        INJECTION_RE.test(text + basename(f))
-      ) {
-        refs.push(r);
-      } else if (
-        /promptfoo|redteam/i.test(text) &&
-        /fail|gate|threshold|assert/i.test(text)
-      ) {
-        refs.push(r);
-      }
-    }
-  }
   const more = collectRefs(
     targetPath,
     maxFiles,
-    (path, text) =>
-      /promptfoo|redteam/i.test(path) ||
-      (/promptfoo\.config|redteam/i.test(text) && CI_GATE_RE.test(text)),
+    (path, text) => {
+      if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
+      return (
+        /promptfoo|redteam/i.test(path) ||
+        (/promptfoo\.config|redteam/i.test(text) && CI_GATE_RE.test(text))
+      );
+    },
     8,
   );
-  const all = [...new Set([...refs, ...more])];
-  return { found: all.length > 0, refs: all.slice(0, 16) };
+  return { found: more.length > 0, refs: more.slice(0, 16) };
 }
 
 function loadImported(ctx: CollectorContext): InjectionPolicyReport["importedResults"] {

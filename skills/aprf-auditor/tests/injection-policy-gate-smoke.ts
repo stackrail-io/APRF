@@ -277,6 +277,101 @@ def test_credential_injection():
     );
   }
 
+  const wfTarget = mkdtempSync(join(tmpdir(), "aprf-inj-wf-t-"));
+  mkdirSync(join(wfTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(wfTarget, ".github", "workflows", "release.yml"),
+    "name: release\non: push\njobs:\n  gate:\n    steps:\n      - run: npx promptfoo eval --fail-on-error\n",
+  );
+  const wfOut = mkdtempSync(join(tmpdir(), "aprf-inj-wf-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: wfTarget,
+    outputDir: wfOut,
+  });
+  const rWf = JSON.parse(
+    readFileSync(
+      join(
+        wfOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (
+    rWf.ciGate.found ||
+    rWf.policyEngine.found ||
+    rWf.summary.statusHint === "partial"
+  ) {
+    throw new Error(
+      `.github/workflows must not count as SEC-M1 evidence: ${JSON.stringify(rWf)}`,
+    );
+  }
+
+  const mcpTarget = mkdtempSync(join(tmpdir(), "aprf-inj-mcp-t-"));
+  mkdirSync(join(mcpTarget, "src"), { recursive: true });
+  writeFileSync(
+    join(mcpTarget, "src", "server.py"),
+    "class MCPServer:\n    def list_tools(self):\n        return []\n",
+  );
+  const mcpOut = mkdtempSync(join(tmpdir(), "aprf-inj-mcp-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: mcpTarget,
+    outputDir: mcpOut,
+  });
+  const rMcp = JSON.parse(
+    readFileSync(
+      join(
+        mcpOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rMcp.policyEngine.found || rMcp.summary.statusHint === "partial") {
+    throw new Error(
+      `MCP protocol servers must not count as injection policy: ${JSON.stringify(rMcp.summary)}`,
+    );
+  }
+
+  const testOnly = mkdtempSync(join(tmpdir(), "aprf-inj-test-t-"));
+  mkdirSync(join(testOnly, "tests"), { recursive: true });
+  writeFileSync(
+    join(testOnly, "tests", "test_prompt_injection.py"),
+    "def test_prompt_injection():\n    assert 'jailbreak' not in prompt\n",
+  );
+  const testOut = mkdtempSync(join(tmpdir(), "aprf-inj-test-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: testOnly,
+    outputDir: testOut,
+  });
+  const rTest = JSON.parse(
+    readFileSync(
+      join(
+        testOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (
+    rTest.policyEngine.found ||
+    rTest.corpus.found ||
+    rTest.summary.statusHint === "partial"
+  ) {
+    throw new Error(
+      `test-only prompt-injection files must not count as SEC-M1: ${JSON.stringify(rTest)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -288,6 +383,14 @@ def test_credential_injection():
     outNa,
     emptyTarget,
     targetDir,
+    credTarget,
+    credOut,
+    wfTarget,
+    wfOut,
+    mcpTarget,
+    mcpOut,
+    testOnly,
+    testOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

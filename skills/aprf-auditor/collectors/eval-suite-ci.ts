@@ -53,9 +53,17 @@ const EVAL_WORKFLOW_TOKEN_RE =
 /** Helm packaging trees (e.g. `helm/chart/promptfoo`) — not `tests/evals/charts/`. */
 const HELM_CHART_RE = /(^|[/\\])helm([/\\]|$)/i;
 
-/** Directory trees that hold versioned offline suites (`tests/evals`, `evals/`). */
+/** Versioned offline suites — not SDK clients such as `litellm/evals/`. */
 const EVAL_SUITE_DIR_RE =
-  /(^|[/\\])(evals|eval-suite|eval_suite)([/\\]|$)/i;
+  /(^|[/\\])(tests[/\\]evals|eval-suite|eval_suite|harness[/\\]evaluation)([/\\]|$)/i;
+const EVAL_SUITE_ROOT_RE = /^evals([/\\]|$)/i;
+
+/** Nested `evals/` that is an API/SDK client, not a product eval suite. */
+function isEvalClientDir(path: string): boolean {
+  const n = path.replace(/\\/g, "/");
+  if (EVAL_SUITE_DIR_RE.test(n) || EVAL_SUITE_ROOT_RE.test(n)) return false;
+  return /(^|[/\\])evals([/\\]|$)/i.test(n);
+}
 
 /** Root/config filenames that declare suites even when "promptfoo" is followed by "config". */
 function isEvalConfigFile(path: string): boolean {
@@ -70,13 +78,14 @@ function isHelmChartPath(path: string): boolean {
 
 function isEvalSuitePath(path: string): boolean {
   if (isHelmChartPath(path)) return false;
+  if (isEvalClientDir(path)) return false;
   if (isEvalConfigFile(path)) return true;
-  if (EVAL_SUITE_DIR_RE.test(path)) return true;
+  if (EVAL_SUITE_DIR_RE.test(path) || EVAL_SUITE_ROOT_RE.test(path)) return true;
   return SUITE_RE.test(path);
 }
 
 function isEvalSuiteEvidence(path: string, text: string): boolean {
-  if (isHelmChartPath(path)) return false;
+  if (isHelmChartPath(path) || isEvalClientDir(path)) return false;
   if (isEvalSuitePath(path)) return true;
   return (
     SUITE_RE.test(text) &&
@@ -174,7 +183,7 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
       targetPath,
       maxFiles,
       (path, text) => {
-        if (isHelmChartPath(path)) return false;
+        if (isHelmChartPath(path) || isEvalClientDir(path)) return false;
         return (
           EVAL_WORKFLOW_TOKEN_RE.test(path) ||
           isEvalSuitePath(path) ||
@@ -402,6 +411,7 @@ export const evalSuiteCiCollector: Collector = {
       ctx.targetPath,
       maxFiles,
       (path, text) =>
+        !isEvalClientDir(path) &&
         (EVAL_PATH_RE.test(path) || SUITE_RE.test(text)) &&
         JOURNEY_RE.test(text),
       12,

@@ -660,6 +660,24 @@ jobs:
       );
     }
 
+    const tHelmComment = join(root, "t-helm-comment");
+    mkdirSync(join(tHelmComment, "chart"), { recursive: true });
+    writeFileSync(
+      join(tHelmComment, "chart", "values.yaml"),
+      "# kind: ExternalSecret\n#   name: app-secrets\nreplicaCount: 1\n",
+    );
+    const rHelmComment = await run(tHelmComment, join(root, "o-helm-comment"));
+    if (rHelmComment.secretsManager.found) {
+      throw new Error(
+        `commented ExternalSecret must not count as secrets manager: ${JSON.stringify(rHelmComment.secretsManager)}`,
+      );
+    }
+    if (rHelmComment.summary.statusHint === "partial") {
+      throw new Error(
+        `commented helm ExternalSecret must not PARTIAL SEC2-M1: ${JSON.stringify(rHelmComment.summary)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });
