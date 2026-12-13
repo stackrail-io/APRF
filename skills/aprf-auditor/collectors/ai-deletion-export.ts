@@ -47,7 +47,7 @@ const STRONG_LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
 const WEAK_LOG_RE = /\btool[\s_-]*logs?\b/i;
 const LOG_ACTIVITY_RE =
-  /\b(retain(?:ed|s|ing|tion)?|stored?|persist(?:ed|s|ing|ence)?|written|writes?|keep(?:s|ing)?|collect(?:ed|s|ing|ion)?|captur(?:e|ed|es|ing)|records?|logged|logging)\b/i;
+  /\b(retention|retain(?:ed|s|ing)?|stored?|persist(?:ed|s|ing|ence)?|written|writes?|keep(?:s|ing)?|collect(?:ed|s|ing|ion)?|captur(?:e|ed|es|ing)|records?|logged|logging)\b/i;
 
 function hasStrongLog(path: string, text: string): boolean {
   if (STRONG_LOG_RE.test(path)) return true;

@@ -249,6 +249,31 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tRetention = mkdtempSync(join(tmpdir(), "aprf-prim2del-ret-"));
+  mkdirSync(join(tRetention, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tRetention, "privacy", "retention.md"),
+    "AI logs retention: 30 days.\n",
+    "utf8",
+  );
+  const outRetention = mkdtempSync(join(tmpdir(), "aprf-prim2del-ret-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tRetention,
+    outputDir: outRetention,
+  });
+  const rRetention = readReport(outRetention);
+  if (rRetention.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `AI logs retention must not be N/A: ${JSON.stringify(rRetention)}`,
+    );
+  }
+  if (!rRetention.signals.aiLogScope.found) {
+    throw new Error(
+      `AI logs retention must set log scope: ${JSON.stringify(rRetention)}`,
+    );
+  }
+
   const tChat = mkdtempSync(join(tmpdir(), "aprf-prim2del-chat-"));
   mkdirSync(join(tChat, "privacy"), { recursive: true });
   writeFileSync(
