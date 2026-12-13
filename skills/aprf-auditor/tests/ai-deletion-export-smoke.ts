@@ -209,6 +209,26 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tExportMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-xmem-"));
+  mkdirSync(join(tExportMem, "privacy"), { recursive: true });
+  writeFileSync(
+    join(tExportMem, "privacy", "retention.md"),
+    "Export AI memory for the selected user.\n",
+    "utf8",
+  );
+  const outExportMem = mkdtempSync(join(tmpdir(), "aprf-prim2del-xmem-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tExportMem,
+    outputDir: outExportMem,
+  });
+  const rExportMem = readReport(outExportMem);
+  if (!rExportMem.signals.procedure.found) {
+    throw new Error(
+      `Export AI memory must count as a procedure: ${JSON.stringify(rExportMem)}`,
+    );
+  }
+
   const tPromptLogs = mkdtempSync(join(tmpdir(), "aprf-prim2del-plog-"));
   mkdirSync(join(tPromptLogs, "src"), { recursive: true });
   writeFileSync(
@@ -266,6 +286,26 @@ Sample tenant purge records completion time.
   if (rJsAiLogs.signals.procedure.found) {
     throw new Error(
       `JS module export must not count as a deletion procedure: ${JSON.stringify(rJsAiLogs)}`,
+    );
+  }
+
+  const tIsolated = mkdtempSync(join(tmpdir(), "aprf-prim2del-isol-"));
+  mkdirSync(join(tIsolated, "src"), { recursive: true });
+  writeFileSync(
+    join(tIsolated, "src", "app.ts"),
+    `const message = "AI logs";\n`,
+    "utf8",
+  );
+  const outIsolated = mkdtempSync(join(tmpdir(), "aprf-prim2del-isol-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tIsolated,
+    outputDir: outIsolated,
+  });
+  const rIsolated = readReport(outIsolated);
+  if (rIsolated.summary.statusHint !== "not_applicable") {
+    throw new Error(
+      `isolated "AI logs" string must stay N/A: ${JSON.stringify(rIsolated)}`,
     );
   }
 

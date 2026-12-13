@@ -38,7 +38,7 @@ const DETECTOR_ID = "repo-ai-deletion-export";
 const INVENTORY_MAX_AGE_DAYS = 90;
 
 const PATH_RE =
-  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|purge[\s_-]*chat[\s_-]*history|chat[\s_-]*history[\s_-]*(delet(?:e|ion)|purge)|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?|chat)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge).{0,40}(ai[\s_-]*(?:logs?|memory)|chat[\s_-]*history)|export(?!\s*(?:\*|\{|const|let|var|function|class|default|async|type|interface)).{0,40}ai[\s_-]*logs?)/i;
+  /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|purge[\s_-]*chat[\s_-]*history|chat[\s_-]*history[\s_-]*(delet(?:e|ion)|purge)|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?|chat)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge).{0,40}(ai[\s_-]*(?:logs?|memory)|chat[\s_-]*history)|export(?!\s*(?:\*|\{|const|let|var|function|class|default|async|type|interface)).{0,40}ai[\s_-]*(?:logs?|memory))/i;
 
 const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
@@ -46,9 +46,13 @@ const MEMORY_RE =
 const STRONG_LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
 const WEAK_LOG_RE = /\btool[\s_-]*logs?\b/i;
+const LOG_ACTIVITY_RE =
+  /\b(retain(?:ed|s|ing|tion)?|stored?|persist(?:ed|s|ing|ence)?|written|writes?|keep(?:s|ing)?|collect(?:ed|s|ing|ion)?|captur(?:e|ed|es|ing)|records?|logged|logging)\b/i;
 
 function hasStrongLog(path: string, text: string): boolean {
-  return STRONG_LOG_RE.test(path) || STRONG_LOG_RE.test(text);
+  if (STRONG_LOG_RE.test(path)) return true;
+  if (!STRONG_LOG_RE.test(text)) return false;
+  return LOG_ACTIVITY_RE.test(text) || PATH_RE.test(text);
 }
 
 function hasAiDeletionContext(path: string, text: string): boolean {
