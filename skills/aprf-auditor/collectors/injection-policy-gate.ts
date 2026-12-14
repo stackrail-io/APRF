@@ -169,12 +169,15 @@ function detectCorpus(targetPath: string, maxFiles: number) {
 
 function isInjectionCiGate(path: string, text: string): boolean {
   if (!CI_PATH_RE.test(path)) return false;
+  const injection =
+    INJECTION_RE.test(text) || /injection[_-]?corpus/i.test(text);
+  if (!injection) return false;
   const failClosed =
     /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
       text,
     );
-  if (!failClosed) return false;
-  return INJECTION_RE.test(text) || /injection[_-]?corpus/i.test(text);
+  const pytestInjection = /\bpytest\b/i.test(text);
+  return failClosed || pytestInjection;
 }
 
 function detectCiGate(targetPath: string, maxFiles: number) {

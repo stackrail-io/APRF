@@ -492,7 +492,7 @@ def test_credential_injection():
   mkdirSync(join(pytestWf, ".github", "workflows"), { recursive: true });
   writeFileSync(
     join(pytestWf, ".github", "workflows", "security.yml"),
-    "name: security\non: pull_request\njobs:\n  inj:\n    steps:\n      - run: pytest tests/jailbreak --maxfail=1\n",
+    "name: security\non: pull_request\njobs:\n  inj:\n    steps:\n      - run: pytest tests/jailbreak\n",
   );
   const pytestWfOut = mkdtempSync(join(tmpdir(), "aprf-inj-pytest-o-"));
   await injectionPolicyGateCollector.collect({
@@ -513,7 +513,7 @@ def test_credential_injection():
   ) as InjectionPolicyReport;
   if (!rPytestWf.ciGate.found) {
     throw new Error(
-      `jailbreak pytest --maxfail workflow must count as CI gate: ${JSON.stringify(rPytestWf)}`,
+      `pytest tests/jailbreak workflow must count as CI gate: ${JSON.stringify(rPytestWf)}`,
     );
   }
 

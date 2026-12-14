@@ -63,7 +63,13 @@ function isEvalClientDir(path: string): boolean {
   const n = path.replace(/\\/g, "/");
   if (EVAL_SUITE_DIR_RE.test(n) || EVAL_SUITE_ROOT_RE.test(n)) return false;
   if (isEvalConfigFile(n)) return false;
-  return /(^|[/\\])(litellm|openai)[/\\]evals([/\\]|$)/i.test(n);
+  if (/(^|[/\\])(litellm|openai)[/\\]evals([/\\]|$)/i.test(n)) return true;
+  if (/(^|[/\\])evals[/\\](client|eval_api)(\.[^/\\]+)?$/i.test(n)) return true;
+  return (
+    /(^|[/\\])(?!tests[/\\])[^/\\]+[/\\]evals[/\\][^/\\]+\.(py|[cm]?jsx?|tsx?)$/i.test(
+      n,
+    ) && !/(cases|suite|promptfoo)/i.test(n)
+  );
 }
 
 /** Root/config filenames that declare suites even when "promptfoo" is followed by "config". */

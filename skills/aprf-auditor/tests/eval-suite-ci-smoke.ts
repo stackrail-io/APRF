@@ -345,6 +345,22 @@ async function main() {
       );
     }
 
+    const tPkgClient = join(root, "t-pkg-client");
+    mkdirSync(join(tPkgClient, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgClient, "pkg", "evals", "client.py"),
+      "class OpenAIEvalsClient:\n    def run(self):\n        return []\n",
+    );
+    const rPkgClient = await run(tPkgClient, join(root, "o-pkg-client"));
+    if (
+      rPkgClient.signals.suites.found ||
+      rPkgClient.summary.evalSignalsPresent
+    ) {
+      throw new Error(
+        `pkg/evals/client.py must not count as a suite: ${JSON.stringify(rPkgClient)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

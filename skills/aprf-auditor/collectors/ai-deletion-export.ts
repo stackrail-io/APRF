@@ -44,7 +44,7 @@ const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
 const CHAT_HISTORY_RE = /\bchat[\s_-]*history\b/i;
 const MEMORY_STORE_RE =
-  /\b(db\.|database|save[_-]?history|load[_-]?history|persist(?:ed|s|ing|ence)?|retention|stored?)\b/i;
+  /\b(db\.|database|save[_-]?history|load[_-]?history|persist(?:ed|s|ing|ence)?|retention|stored?|json\.(?:load|dump)s?)\b/i;
 
 const STRONG_LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
