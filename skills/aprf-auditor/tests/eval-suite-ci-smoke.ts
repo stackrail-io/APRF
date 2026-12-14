@@ -319,6 +319,19 @@ async function main() {
       );
     }
 
+    const tNested = join(root, "t-nested");
+    mkdirSync(join(tNested, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tNested, "services", "chat", "evals", "promptfooconfig.yaml"),
+      "prompts:\n  - file://prompt.txt\nproviders:\n  - openai:gpt-4o-mini\n",
+    );
+    const rNested = await run(tNested, join(root, "o-nested"));
+    if (!rNested.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/promptfooconfig.yaml must count as a suite: ${JSON.stringify(rNested.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

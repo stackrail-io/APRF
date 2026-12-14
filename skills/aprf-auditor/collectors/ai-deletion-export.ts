@@ -42,6 +42,9 @@ const PATH_RE =
 
 const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
+const CHAT_HISTORY_RE = /\bchat[_-]?history\b/i;
+const MEMORY_STORE_RE =
+  /\b(db\.|database|save[_-]?history|load[_-]?history|persist(?:ed|s|ing|ence)?|retention|stored?)\b/i;
 
 const STRONG_LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
@@ -55,12 +58,24 @@ function hasStrongLog(path: string, text: string): boolean {
   return LOG_ACTIVITY_RE.test(text) || PATH_RE.test(text);
 }
 
+function hasPersistentChatHistory(path: string, text: string): boolean {
+  if (!CHAT_HISTORY_RE.test(path) && !CHAT_HISTORY_RE.test(text)) return false;
+  return MEMORY_STORE_RE.test(text) || LOG_ACTIVITY_RE.test(text);
+}
+
+function hasMemorySignal(path: string, text: string): boolean {
+  return (
+    MEMORY_RE.test(path) ||
+    MEMORY_RE.test(text) ||
+    hasPersistentChatHistory(path, text)
+  );
+}
+
 function hasAiDeletionContext(path: string, text: string): boolean {
   return (
     PATH_RE.test(path) ||
     PATH_RE.test(text) ||
-    MEMORY_RE.test(path) ||
-    MEMORY_RE.test(text) ||
+    hasMemorySignal(path, text) ||
     hasStrongLog(path, text)
   );
 }
@@ -146,8 +161,7 @@ function detectDeletionSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         PATH_RE.test(path) ||
-        MEMORY_RE.test(path) ||
-        MEMORY_RE.test(text) ||
+        hasMemorySignal(path, text) ||
         /\b(delete[\s_-]*user|export[\s_-]*data|gdpr)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -388,7 +402,7 @@ export const aiDeletionExportCollector: Collector = {
       ctx.targetPath,
       maxFiles,
       (path, text) =>
-        (MEMORY_RE.test(path) || MEMORY_RE.test(text)) && inCtx(path, text),
+        hasMemorySignal(path, text) && inCtx(path, text),
       12,
       isSkippedScanRelPath,
     );
@@ -396,7 +410,7 @@ export const aiDeletionExportCollector: Collector = {
       ctx.targetPath,
       maxFiles,
       (path, text) =>
-        (MEMORY_RE.test(path) || MEMORY_RE.test(text)) && inCtx(path, text),
+        hasMemorySignal(path, text) && inCtx(path, text),
       12,
     );
     const logRefs = collectRefs(

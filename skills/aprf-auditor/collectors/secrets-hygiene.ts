@@ -172,13 +172,19 @@ function asNum(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
-/** Drop `#` / `//` line comments so helm example blocks do not count as wiring. */
-function stripLineComments(text: string): string {
+/**
+ * Drop full-line comments so helm example blocks do not count as wiring.
+ * `#` in `.js`/`.ts` can be a private-field initializer, not a comment.
+ */
+function stripLineComments(path: string, text: string): string {
+  const jsLike = /\.[cm]?[jt]sx?$/i.test(path);
   return text
     .split(/\r?\n/)
     .filter((line) => {
       const t = line.trimStart();
-      return !t.startsWith("#") && !t.startsWith("//");
+      if (t.startsWith("//")) return false;
+      if (!jsLike && t.startsWith("#")) return false;
+      return true;
     })
     .join("\n");
 }
@@ -212,7 +218,7 @@ function detectSecretsManager(
       continue;
     }
     const text = readText(f, 120_000);
-    if (text && MANAGER_CONTENT_RE.test(stripLineComments(text))) refs.push(r);
+    if (text && MANAGER_CONTENT_RE.test(stripLineComments(r, text))) refs.push(r);
     if (refs.length >= 20) break;
   }
   return { found: refs.length > 0, refs: refs.slice(0, 16) };

@@ -678,6 +678,19 @@ jobs:
       );
     }
 
+    const tPriv = join(root, "t-js-private");
+    mkdirSync(join(tPriv, "src"), { recursive: true });
+    writeFileSync(
+      join(tPriv, "src", "config.js"),
+      "import * as gcp from '@google-cloud/secret-manager';\nexport class Secrets {\n  #client = new gcp.SecretManagerServiceClient();\n  get client() { return this.#client; }\n}\n",
+    );
+    const rPriv = await run(tPriv, join(root, "o-js-private"));
+    if (!rPriv.secretsManager.found) {
+      throw new Error(
+        `JS private-field SecretManagerServiceClient must count: ${JSON.stringify(rPriv.secretsManager)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

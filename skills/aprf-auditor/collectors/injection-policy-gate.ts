@@ -4,8 +4,8 @@
  * Looks for server-side policy mediating privileged actions, an injection /
  * privilege-escalation corpus, and CI gate results. Code warnings alone ≠ PASS.
  */
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { writeFileSync, existsSync } from "node:fs";
+import { join, basename } from "node:path";
 import type {
   Collector,
   CollectorContext,
@@ -52,6 +52,8 @@ const CI_GATE_RE =
 
 const TEST_EVIDENCE_PATH_RE =
   /(^|[/\\])(tests?|__tests__|spec|e2e)([/\\]|$)|[._-](test|spec)\.[^./\\]+$/i;
+const ASSERTION_ONLY_TEST_RE =
+  /(^|[/\\])__tests__([/\\]|$)|(^|[/\\])test_[^/\\]+$|[._-](test|spec)\.[^./\\]+$/i;
 
 export interface InjectionPolicyReport {
   schemaVersion: "0.2.0";
@@ -125,8 +127,7 @@ function detectPolicy(targetPath: string, maxFiles: number) {
       const policy =
         POLICY_RE.test(path) ||
         (POLICY_RE.test(text) &&
-          /\b(tool|function.?call|privileged)\b/i.test(text) &&
-          INJECTION_RE.test(text));
+          /\b(tool|function.?call|privileged)/i.test(text));
       if (
         !policy &&
         /credential[\s_-]*injection/i.test(path + "\n" + text)
@@ -151,8 +152,9 @@ function detectCorpus(targetPath: string, maxFiles: number) {
       ) {
         return false;
       }
-      if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
+      if (ASSERTION_ONLY_TEST_RE.test(path)) return false;
       if (CORPUS_PATH_RE.test(path)) return true;
+      if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
       return (
         promptInjection &&
         /\b(case|corpus|dataset|fixture)\b/i.test(path + text)
@@ -165,20 +167,45 @@ function detectCorpus(targetPath: string, maxFiles: number) {
   return { found: out.length > 0, refs: out.slice(0, 16) };
 }
 
+function isInjectionCiGate(path: string, text: string): boolean {
+  const promptfoo = /promptfoo|redteam/i.test(path + "\n" + text);
+  const failClosed =
+    /fail.?on.?error|--fail-on-error|fail.?on|threshold|eval.?gate|assert/i.test(
+      text,
+    );
+  const injection =
+    INJECTION_RE.test(text) ||
+    CORPUS_PATH_RE.test(path) ||
+    CORPUS_PATH_RE.test(text);
+  return promptfoo && failClosed && injection;
+}
+
 function detectCiGate(targetPath: string, maxFiles: number) {
+  const refs: string[] = [];
+  const wf = join(targetPath, ".github", "workflows");
+  if (existsSync(wf)) {
+    for (const f of walkFiles(wf, {
+      maxFiles: 100,
+      extensions: [".yml", ".yaml"],
+    })) {
+      const r = rel(targetPath, f);
+      const text = readText(f) || "";
+      if (isInjectionCiGate(r, text + "\n" + basename(f))) {
+        refs.push(r);
+      }
+    }
+  }
   const more = collectRefs(
     targetPath,
     maxFiles,
     (path, text) => {
       if (TEST_EVIDENCE_PATH_RE.test(path)) return false;
-      return (
-        /promptfoo|redteam/i.test(path) ||
-        (/promptfoo\.config|redteam/i.test(text) && CI_GATE_RE.test(text))
-      );
+      return isInjectionCiGate(path, text);
     },
     8,
   );
-  return { found: more.length > 0, refs: more.slice(0, 16) };
+  const all = [...new Set([...refs, ...more])];
+  return { found: all.length > 0, refs: all.slice(0, 16) };
 }
 
 function loadImported(ctx: CollectorContext): InjectionPolicyReport["importedResults"] {

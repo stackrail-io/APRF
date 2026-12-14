@@ -622,6 +622,20 @@ def test_abort_on_spawn_depth():
   }
 
   {
+    const target = tmp("aprf-agn2-custom-t-");
+    mkdirSync(join(target, "agents"), { recursive: true });
+    writeFileSync(
+      join(target, "agents", "worker.py"),
+      "def run(reply):\n    for call in reply.tool_calls:\n        execute(call)\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-custom-o-"));
+    assert(
+      r.summary.inScope === true,
+      `custom agents/worker.py must put AGN-M2 in scope: ${JSON.stringify(r.summary)}`,
+    );
+  }
+
+  {
     const target = tmp("aprf-agn2-mcp-t-");
     mkdirSync(join(target, "src"), { recursive: true });
     writeFileSync(

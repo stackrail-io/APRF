@@ -58,11 +58,12 @@ const EVAL_SUITE_DIR_RE =
   /(^|[/\\])(tests[/\\]evals|eval-suite|eval_suite|harness[/\\]evaluation)([/\\]|$)/i;
 const EVAL_SUITE_ROOT_RE = /^evals([/\\]|$)/i;
 
-/** Nested `evals/` that is an API/SDK client, not a product eval suite. */
+/** Known SDK/API client trees (LiteLLM OpenAI Evals client), not product suites. */
 function isEvalClientDir(path: string): boolean {
   const n = path.replace(/\\/g, "/");
   if (EVAL_SUITE_DIR_RE.test(n) || EVAL_SUITE_ROOT_RE.test(n)) return false;
-  return /(^|[/\\])evals([/\\]|$)/i.test(n);
+  if (isEvalConfigFile(n)) return false;
+  return /(^|[/\\])(litellm|openai)[/\\]evals([/\\]|$)/i.test(n);
 }
 
 /** Root/config filenames that declare suites even when "promptfoo" is followed by "config". */
@@ -78,14 +79,16 @@ function isHelmChartPath(path: string): boolean {
 
 function isEvalSuitePath(path: string): boolean {
   if (isHelmChartPath(path)) return false;
-  if (isEvalClientDir(path)) return false;
   if (isEvalConfigFile(path)) return true;
+  if (isEvalClientDir(path)) return false;
   if (EVAL_SUITE_DIR_RE.test(path) || EVAL_SUITE_ROOT_RE.test(path)) return true;
   return SUITE_RE.test(path);
 }
 
 function isEvalSuiteEvidence(path: string, text: string): boolean {
-  if (isHelmChartPath(path) || isEvalClientDir(path)) return false;
+  if (isHelmChartPath(path)) return false;
+  if (isEvalConfigFile(path)) return true;
+  if (isEvalClientDir(path)) return false;
   if (isEvalSuitePath(path)) return true;
   return (
     SUITE_RE.test(text) &&
@@ -183,7 +186,9 @@ function detectEvalSignals(targetPath: string, maxFiles: number): boolean {
       targetPath,
       maxFiles,
       (path, text) => {
-        if (isHelmChartPath(path) || isEvalClientDir(path)) return false;
+        if (isHelmChartPath(path)) return false;
+        if (isEvalConfigFile(path)) return true;
+        if (isEvalClientDir(path)) return false;
         return (
           EVAL_WORKFLOW_TOKEN_RE.test(path) ||
           isEvalSuitePath(path) ||
