@@ -414,6 +414,26 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tHistPhrase = mkdtempSync(join(tmpdir(), "aprf-prim2del-histphrase-"));
+  mkdirSync(join(tHistPhrase, "src"), { recursive: true });
+  writeFileSync(
+    join(tHistPhrase, "src", "memory.py"),
+    "chat history is stored in the database\n",
+    "utf8",
+  );
+  const outHistPhrase = mkdtempSync(join(tmpdir(), "aprf-prim2del-histphrase-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tHistPhrase,
+    outputDir: outHistPhrase,
+  });
+  const rHistPhrase = readReport(outHistPhrase);
+  if (rHistPhrase.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `spaced chat history with storage must stay in PRI-M2 scope: ${JSON.stringify(rHistPhrase)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

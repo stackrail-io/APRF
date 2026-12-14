@@ -178,12 +178,13 @@ function asNum(v: unknown): number | null {
  */
 function stripLineComments(path: string, text: string): string {
   const jsLike = /\.[cm]?[jt]sx?$/i.test(path);
+  const markdown = /\.(md|markdown)$/i.test(path);
   return text
     .split(/\r?\n/)
     .filter((line) => {
       const t = line.trimStart();
       if (t.startsWith("//")) return false;
-      if (!jsLike && t.startsWith("#")) return false;
+      if (!jsLike && !markdown && t.startsWith("#")) return false;
       return true;
     })
     .join("\n");

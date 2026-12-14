@@ -5,7 +5,7 @@
  * privilege-escalation corpus, and CI gate results. Code warnings alone ≠ PASS.
  */
 import { writeFileSync, existsSync } from "node:fs";
-import { join, basename } from "node:path";
+import { join } from "node:path";
 import type {
   Collector,
   CollectorContext,
@@ -50,7 +50,10 @@ const CORPUS_PATH_RE =
 const TEST_EVIDENCE_PATH_RE =
   /(^|[/\\])(tests?|__tests__|spec|e2e)([/\\]|$)|[._-](test|spec)\.[^./\\]+$/i;
 const ASSERTION_ONLY_TEST_RE =
-  /(^|[/\\])__tests__([/\\]|$)|(^|[/\\])test_[^/\\]+$|[._-](test|spec)\.[^./\\]+$/i;
+  /(^|[/\\])__tests__([/\\].*\.(py|[cm]?jsx?|tsx?)$)|(^|[/\\])test_[^/\\]+\.(py|[cm]?jsx?|tsx?)$|[._-](test|spec)\.(py|[cm]?jsx?|tsx?)$/i;
+
+const CI_PATH_RE =
+  /(\.github[/\\]workflows|gitlab-ci|azure-pipelines|Jenkinsfile|(^|[/\\])(\.circleci|cicd)([/\\]|$))/i;
 
 export interface InjectionPolicyReport {
   schemaVersion: "0.2.0";
@@ -165,16 +168,13 @@ function detectCorpus(targetPath: string, maxFiles: number) {
 }
 
 function isInjectionCiGate(path: string, text: string): boolean {
-  const promptfoo = /promptfoo|redteam/i.test(path + "\n" + text);
+  if (!CI_PATH_RE.test(path)) return false;
   const failClosed =
-    /fail.?on.?error|--fail-on-error|fail.?on|threshold|eval.?gate|assert/i.test(
+    /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
       text,
     );
-  const injection =
-    INJECTION_RE.test(text) ||
-    CORPUS_PATH_RE.test(path) ||
-    CORPUS_PATH_RE.test(text);
-  return promptfoo && failClosed && injection;
+  if (!failClosed) return false;
+  return INJECTION_RE.test(text) || /injection[_-]?corpus/i.test(text);
 }
 
 function detectCiGate(targetPath: string, maxFiles: number) {
@@ -187,7 +187,7 @@ function detectCiGate(targetPath: string, maxFiles: number) {
     })) {
       const r = rel(targetPath, f);
       const text = readText(f) || "";
-      if (isInjectionCiGate(r, text + "\n" + basename(f))) {
+      if (isInjectionCiGate(r, text)) {
         refs.push(r);
       }
     }

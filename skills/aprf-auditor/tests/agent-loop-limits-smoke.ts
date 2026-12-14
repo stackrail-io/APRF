@@ -649,6 +649,20 @@ def test_abort_on_spawn_depth():
     );
   }
 
+  {
+    const target = tmp("aprf-agn2-mcp-loop-t-");
+    mkdirSync(join(target, "agents"), { recursive: true });
+    writeFileSync(
+      join(target, "agents", "worker.py"),
+      "class MCPServer:\n    pass\n\ndef run(reply):\n    for call in reply.tool_calls:\n        execute(call)\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-mcp-loop-o-"));
+    assert(
+      r.summary.inScope === true,
+      `custom agent with MCP marker and tool_calls must stay in AGN-M2 scope: ${JSON.stringify(r.summary)}`,
+    );
+  }
+
   console.log("agent-loop-limits smoke OK");
 }
 

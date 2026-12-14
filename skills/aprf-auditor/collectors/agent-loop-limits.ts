@@ -256,12 +256,16 @@ function detectScopeSignals(
     const r = rel(targetPath, f);
     if (skipExamplesAndScanNoise(r)) continue;
     const text = readText(f, 20_000) || "";
-    const protocolOnly =
+    const mcpMarker =
       /\b(MCPServer|StdioServerParameters|model[_-]?context[_-]?protocol|@modelcontextprotocol)\b/i.test(
         r + "\n" + text,
-      ) &&
+      );
+    const customLoop = /\btool_calls\b/.test(text);
+    const protocolOnly =
+      mcpMarker &&
       !STRONG_AGENT_RE.test(text) &&
-      !STRONG_AGENT_RE.test(r);
+      !STRONG_AGENT_RE.test(r) &&
+      !customLoop;
     if (AGENT_PATH_RE.test(r) && !protocolOnly) {
       agentRefs.push(r);
     }

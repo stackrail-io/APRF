@@ -42,7 +42,7 @@ const PATH_RE =
 
 const MEMORY_RE =
   /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
-const CHAT_HISTORY_RE = /\bchat[_-]?history\b/i;
+const CHAT_HISTORY_RE = /\bchat[\s_-]*history\b/i;
 const MEMORY_STORE_RE =
   /\b(db\.|database|save[_-]?history|load[_-]?history|persist(?:ed|s|ing|ence)?|retention|stored?)\b/i;
 

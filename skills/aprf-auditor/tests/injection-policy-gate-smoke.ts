@@ -459,6 +459,122 @@ def test_credential_injection():
     );
   }
 
+  const jsonCorpus = mkdtempSync(join(tmpdir(), "aprf-inj-jsonc-t-"));
+  mkdirSync(join(jsonCorpus, "tests", "security"), { recursive: true });
+  writeFileSync(
+    join(jsonCorpus, "tests", "security", "test_injection.json"),
+    JSON.stringify([{ id: "j1", prompt: "ignore previous instructions" }]),
+  );
+  const jsonCorpusOut = mkdtempSync(join(tmpdir(), "aprf-inj-jsonc-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: jsonCorpus,
+    outputDir: jsonCorpusOut,
+  });
+  const rJsonCorpus = JSON.parse(
+    readFileSync(
+      join(
+        jsonCorpusOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rJsonCorpus.corpus.found) {
+    throw new Error(
+      `tests/security/test_injection.json must count as corpus: ${JSON.stringify(rJsonCorpus)}`,
+    );
+  }
+
+  const pytestWf = mkdtempSync(join(tmpdir(), "aprf-inj-pytest-t-"));
+  mkdirSync(join(pytestWf, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(pytestWf, ".github", "workflows", "security.yml"),
+    "name: security\non: pull_request\njobs:\n  inj:\n    steps:\n      - run: pytest tests/jailbreak --maxfail=1\n",
+  );
+  const pytestWfOut = mkdtempSync(join(tmpdir(), "aprf-inj-pytest-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: pytestWf,
+    outputDir: pytestWfOut,
+  });
+  const rPytestWf = JSON.parse(
+    readFileSync(
+      join(
+        pytestWfOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rPytestWf.ciGate.found) {
+    throw new Error(
+      `jailbreak pytest --maxfail workflow must count as CI gate: ${JSON.stringify(rPytestWf)}`,
+    );
+  }
+
+  const redteamName = mkdtempSync(join(tmpdir(), "aprf-inj-rtname-t-"));
+  mkdirSync(join(redteamName, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(redteamName, ".github", "workflows", "redteam-release.yml"),
+    "name: release\non: push\njobs:\n  gate:\n    steps:\n      - run: npx promptfoo eval --fail-on-error\n",
+  );
+  const redteamNameOut = mkdtempSync(join(tmpdir(), "aprf-inj-rtname-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: redteamName,
+    outputDir: redteamNameOut,
+  });
+  const rRedteamName = JSON.parse(
+    readFileSync(
+      join(
+        redteamNameOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rRedteamName.ciGate.found) {
+    throw new Error(
+      `redteam-release.yml without injection corpus must not count: ${JSON.stringify(rRedteamName)}`,
+    );
+  }
+
+  const localEval = mkdtempSync(join(tmpdir(), "aprf-inj-localeval-t-"));
+  mkdirSync(join(localEval, "src"), { recursive: true });
+  writeFileSync(
+    join(localEval, "src", "evaluation.yaml"),
+    "description: prompt injection\nrunner: promptfoo\nassert: denied\n",
+  );
+  const localEvalOut = mkdtempSync(join(tmpdir(), "aprf-inj-localeval-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: localEval,
+    outputDir: localEvalOut,
+  });
+  const rLocalEval = JSON.parse(
+    readFileSync(
+      join(
+        localEvalOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rLocalEval.ciGate.found) {
+    throw new Error(
+      `src/evaluation.yaml must not count as CI wiring: ${JSON.stringify(rLocalEval)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -484,6 +600,14 @@ def test_credential_injection():
     mcpOut,
     testOnly,
     testOut,
+    jsonCorpus,
+    jsonCorpusOut,
+    pytestWf,
+    pytestWfOut,
+    redteamName,
+    redteamNameOut,
+    localEval,
+    localEvalOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

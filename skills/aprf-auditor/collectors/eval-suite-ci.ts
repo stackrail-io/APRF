@@ -82,6 +82,7 @@ function isEvalSuitePath(path: string): boolean {
   if (isEvalConfigFile(path)) return true;
   if (isEvalClientDir(path)) return false;
   if (EVAL_SUITE_DIR_RE.test(path) || EVAL_SUITE_ROOT_RE.test(path)) return true;
+  if (/(^|[/\\])evals([/\\]|$)/i.test(path)) return true;
   return SUITE_RE.test(path);
 }
 

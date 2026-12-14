@@ -332,6 +332,19 @@ async function main() {
       );
     }
 
+    const tCases = join(root, "t-cases");
+    mkdirSync(join(tCases, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tCases, "services", "chat", "evals", "cases.yaml"),
+      "cases:\n  - input: hello\n    expected: hi\n",
+    );
+    const rCases = await run(tCases, join(root, "o-cases"));
+    if (!rCases.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/cases.yaml must count as a suite: ${JSON.stringify(rCases.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

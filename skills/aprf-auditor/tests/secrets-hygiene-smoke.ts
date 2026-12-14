@@ -691,6 +691,19 @@ jobs:
       );
     }
 
+    const tMd = join(root, "t-md-heading");
+    mkdirSync(join(tMd, "src"), { recursive: true });
+    writeFileSync(
+      join(tMd, "src", "ops.md"),
+      "# SecretManagerServiceClient\nRuntime credentials use this client.\n",
+    );
+    const rMd = await run(tMd, join(root, "o-md-heading"));
+    if (!rMd.secretsManager.found) {
+      throw new Error(
+        `Markdown heading SecretManagerServiceClient must count: ${JSON.stringify(rMd.secretsManager)}`,
+      );
+    }
+
     console.log("aprf-auditor secrets-hygiene smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });
