@@ -575,6 +575,34 @@ def test_credential_injection():
     );
   }
 
+  const suppressTarget = mkdtempSync(join(tmpdir(), "aprf-inj-suppress-t-"));
+  writeFileSync(
+    join(suppressTarget, ".gitlab-ci.yml"),
+    "test:\n  script: pytest tests/jailbreak || true\n",
+  );
+  const suppressOut = mkdtempSync(join(tmpdir(), "aprf-inj-suppress-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: suppressTarget,
+    outputDir: suppressOut,
+  });
+  const rSuppress = JSON.parse(
+    readFileSync(
+      join(
+        suppressOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rSuppress.ciGate.found) {
+    throw new Error(
+      `pytest tests/jailbreak || true must not count as CI gate: ${JSON.stringify(rSuppress)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -608,6 +636,8 @@ def test_credential_injection():
     redteamNameOut,
     localEval,
     localEvalOut,
+    suppressTarget,
+    suppressOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

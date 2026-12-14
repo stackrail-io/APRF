@@ -361,6 +361,19 @@ async function main() {
       );
     }
 
+    const tAccuracy = join(root, "t-accuracy");
+    mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tAccuracy, "services", "chat", "evals", "accuracy.py"),
+      "def test_accuracy():\n    assert True\n",
+    );
+    const rAccuracy = await run(tAccuracy, join(root, "o-accuracy"));
+    if (!rAccuracy.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/accuracy.py must count as a suite: ${JSON.stringify(rAccuracy.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

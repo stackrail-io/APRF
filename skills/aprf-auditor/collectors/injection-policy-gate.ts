@@ -176,6 +176,9 @@ function isInjectionCiGate(path: string, text: string): boolean {
     /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
       text,
     );
+  if (/(pytest|promptfoo|redteam)[^\n]*\|\|\s*true\b/i.test(text)) {
+    return false;
+  }
   const pytestInjection = /\bpytest\b/i.test(text);
   return failClosed || pytestInjection;
 }

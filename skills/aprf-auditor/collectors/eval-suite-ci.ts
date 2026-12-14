@@ -65,11 +65,7 @@ function isEvalClientDir(path: string): boolean {
   if (isEvalConfigFile(n)) return false;
   if (/(^|[/\\])(litellm|openai)[/\\]evals([/\\]|$)/i.test(n)) return true;
   if (/(^|[/\\])evals[/\\](client|eval_api)(\.[^/\\]+)?$/i.test(n)) return true;
-  return (
-    /(^|[/\\])(?!tests[/\\])[^/\\]+[/\\]evals[/\\][^/\\]+\.(py|[cm]?jsx?|tsx?)$/i.test(
-      n,
-    ) && !/(cases|suite|promptfoo)/i.test(n)
-  );
+  return /(^|[/\\])pkg[/\\]evals([/\\]|$)/i.test(n);
 }
 
 /** Root/config filenames that declare suites even when "promptfoo" is followed by "config". */
