@@ -47,9 +47,6 @@ const INJECTION_RE =
 const CORPUS_PATH_RE =
   /(injection|jailbreak|redteam|red.?team|adversarial|privilege.?escalat|sec.?corpus|attack.?corpus)/i;
 
-const CI_GATE_RE =
-  /\b(promptfoo|redteam|injection|jailbreak|gating|fail.?on|threshold|eval.?gate)\b/i;
-
 const TEST_EVIDENCE_PATH_RE =
   /(^|[/\\])(tests?|__tests__|spec|e2e)([/\\]|$)|[._-](test|spec)\.[^./\\]+$/i;
 const ASSERTION_ONLY_TEST_RE =
