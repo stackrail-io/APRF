@@ -58,9 +58,24 @@ function hasStrongLog(path: string, text: string): boolean {
   return LOG_ACTIVITY_RE.test(text) || PATH_RE.test(text);
 }
 
+function hasFileBackedJsonHistory(text: string): boolean {
+  if (!CHAT_HISTORY_RE.test(text)) return false;
+  if (/\bjson\.load\b/.test(text) || /\bjson\.dump\b/.test(text)) return true;
+  const readsFile =
+    /\bjson\.loads\b/.test(text) &&
+    /\b(read_text|Path\s*\(|open\s*\()/i.test(text);
+  const writesFile =
+    /\bwrite_text\b/.test(text) && /\bjson\.dumps\b/.test(text);
+  return readsFile || writesFile;
+}
+
 function hasPersistentChatHistory(path: string, text: string): boolean {
   if (!CHAT_HISTORY_RE.test(path) && !CHAT_HISTORY_RE.test(text)) return false;
-  return MEMORY_STORE_RE.test(text) || LOG_ACTIVITY_RE.test(text);
+  return (
+    MEMORY_STORE_RE.test(text) ||
+    LOG_ACTIVITY_RE.test(text) ||
+    hasFileBackedJsonHistory(text)
+  );
 }
 
 function hasMemorySignal(path: string, text: string): boolean {

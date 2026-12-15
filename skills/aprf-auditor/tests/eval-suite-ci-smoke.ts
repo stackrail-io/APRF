@@ -361,6 +361,19 @@ async function main() {
       );
     }
 
+    const tPkgSuite = join(root, "t-pkg-suite");
+    mkdirSync(join(tPkgSuite, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgSuite, "pkg", "evals", "suite.yaml"),
+      "eval_suite:\n  name: quality\n",
+    );
+    const rPkgSuite = await run(tPkgSuite, join(root, "o-pkg-suite"));
+    if (!rPkgSuite.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/suite.yaml must count as a suite: ${JSON.stringify(rPkgSuite.signals)}`,
+      );
+    }
+
     const tAccuracy = join(root, "t-accuracy");
     mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
     writeFileSync(

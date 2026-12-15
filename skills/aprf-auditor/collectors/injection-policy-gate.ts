@@ -167,20 +167,55 @@ function detectCorpus(targetPath: string, maxFiles: number) {
   return { found: out.length > 0, refs: out.slice(0, 16) };
 }
 
+function commandSuppressedByPipeTrue(
+  text: string,
+  lineStart: number,
+  lineEnd: number,
+): boolean {
+  const pipe = text.slice(lineStart, lineEnd).indexOf("||");
+  if (pipe < 0) return false;
+  let j = lineStart + pipe + 2;
+  while (j < text.length && /\s/.test(text[j]!)) j += 1;
+  if (text.slice(j, j + 4).toLowerCase() !== "true") return false;
+  const next = text[j + 4];
+  return next === undefined || !/[A-Za-z0-9_]/.test(next);
+}
+
+function lineHasCiKeyword(line: string): boolean {
+  const l = line.toLowerCase();
+  return (
+    l.includes("pytest") || l.includes("promptfoo") || l.includes("redteam")
+  );
+}
+
+function hasEligibleInjectionCiCommand(text: string): boolean {
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    let end = text.indexOf("\n", i);
+    if (end < 0) end = n;
+    const line = text.slice(i, end);
+    if (lineHasCiKeyword(line) && !commandSuppressedByPipeTrue(text, i, end)) {
+      const inj =
+        INJECTION_RE.test(line) || /injection[_-]?corpus/i.test(line);
+      const failClosed =
+        /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
+          line,
+        );
+      const pytest = /\bpytest\b/i.test(line);
+      if (inj && (failClosed || pytest)) return true;
+    }
+    i = end + 1;
+  }
+  return false;
+}
+
 function isInjectionCiGate(path: string, text: string): boolean {
   if (!CI_PATH_RE.test(path)) return false;
   const injection =
     INJECTION_RE.test(text) || /injection[_-]?corpus/i.test(text);
   if (!injection) return false;
-  const failClosed =
-    /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
-      text,
-    );
-  if (/(pytest|promptfoo|redteam)[^\n]*\|\|\s*true\b/i.test(text)) {
-    return false;
-  }
-  const pytestInjection = /\bpytest\b/i.test(text);
-  return failClosed || pytestInjection;
+  return hasEligibleInjectionCiCommand(text);
 }
 
 function detectCiGate(targetPath: string, maxFiles: number) {

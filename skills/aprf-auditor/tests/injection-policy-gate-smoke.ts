@@ -603,6 +603,35 @@ def test_credential_injection():
     );
   }
 
+  const mixedTarget = mkdtempSync(join(tmpdir(), "aprf-inj-mixed-t-"));
+  mkdirSync(join(mixedTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(mixedTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  jailbreak:\n    run: pytest tests/jailbreak\n  unit:\n    run: pytest tests/unit || true\n",
+  );
+  const mixedOut = mkdtempSync(join(tmpdir(), "aprf-inj-mixed-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: mixedTarget,
+    outputDir: mixedOut,
+  });
+  const rMixed = JSON.parse(
+    readFileSync(
+      join(
+        mixedOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rMixed.ciGate.found) {
+    throw new Error(
+      `blocking pytest tests/jailbreak must remain a CI gate when another job uses || true: ${JSON.stringify(rMixed)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -638,6 +667,8 @@ def test_credential_injection():
     localEvalOut,
     suppressTarget,
     suppressOut,
+    mixedTarget,
+    mixedOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }
