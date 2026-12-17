@@ -374,6 +374,19 @@ async function main() {
       );
     }
 
+    const tPkgSdk = join(root, "t-pkg-sdk");
+    mkdirSync(join(tPkgSdk, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgSdk, "pkg", "evals", "eval.py"),
+      "def run_eval(client):\n    return client.run()\n",
+    );
+    const rPkgSdk = await run(tPkgSdk, join(root, "o-pkg-sdk"));
+    if (rPkgSdk.signals.suites.found || rPkgSdk.summary.evalSignalsPresent) {
+      throw new Error(
+        `pkg/evals/eval.py must not count as a suite: ${JSON.stringify(rPkgSdk)}`,
+      );
+    }
+
     const tAccuracy = join(root, "t-accuracy");
     mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
     writeFileSync(

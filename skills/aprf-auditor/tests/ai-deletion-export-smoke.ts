@@ -434,6 +434,26 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tPathOnly = mkdtempSync(join(tmpdir(), "aprf-prim2del-pathonly-"));
+  mkdirSync(join(tPathOnly, "src"), { recursive: true });
+  writeFileSync(
+    join(tPathOnly, "src", "app.py"),
+    'chat_history = json.loads(request.body)\nconfig_path = Path("config.json")\n',
+    "utf8",
+  );
+  const outPathOnly = mkdtempSync(join(tmpdir(), "aprf-prim2del-pathonly-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tPathOnly,
+    outputDir: outPathOnly,
+  });
+  const rPathOnly = readReport(outPathOnly);
+  if (rPathOnly.summary.statusHint === "partial") {
+    throw new Error(
+      `json.loads of request.body plus Path() must not PARTIAL PRI-M2: ${JSON.stringify(rPathOnly)}`,
+    );
+  }
+
   const tHistStore = mkdtempSync(join(tmpdir(), "aprf-prim2del-histstore-"));
   mkdirSync(join(tHistStore, "src"), { recursive: true });
   writeFileSync(

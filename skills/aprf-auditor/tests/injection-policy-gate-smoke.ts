@@ -632,6 +632,93 @@ def test_credential_injection():
     );
   }
 
+  const chainedTarget = mkdtempSync(join(tmpdir(), "aprf-inj-chained-t-"));
+  mkdirSync(join(chainedTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(chainedTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: echo setup || echo retry; pytest tests/jailbreak || true\n",
+  );
+  const chainedOut = mkdtempSync(join(tmpdir(), "aprf-inj-chained-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: chainedTarget,
+    outputDir: chainedOut,
+  });
+  const rChained = JSON.parse(
+    readFileSync(
+      join(
+        chainedOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rChained.ciGate.found) {
+    throw new Error(
+      `pytest tests/jailbreak || true after another || must not count as CI gate: ${JSON.stringify(rChained)}`,
+    );
+  }
+
+  const harnessTarget = mkdtempSync(join(tmpdir(), "aprf-inj-harness-t-"));
+  mkdirSync(join(harnessTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(harnessTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: python scripts/check-jailbreak.py --fail-on-error\n",
+  );
+  const harnessOut = mkdtempSync(join(tmpdir(), "aprf-inj-harness-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: harnessTarget,
+    outputDir: harnessOut,
+  });
+  const rHarness = JSON.parse(
+    readFileSync(
+      join(
+        harnessOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rHarness.ciGate.found) {
+    throw new Error(
+      `python check-jailbreak.py --fail-on-error must count as CI gate: ${JSON.stringify(rHarness)}`,
+    );
+  }
+
+  const contTarget = mkdtempSync(join(tmpdir(), "aprf-inj-cont-t-"));
+  mkdirSync(join(contTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(contTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: |\n      npx promptfoo eval \\\n        --config redteam/injection-corpus.yaml \\\n        --fail-on-error\n",
+  );
+  const contOut = mkdtempSync(join(tmpdir(), "aprf-inj-cont-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: contTarget,
+    outputDir: contOut,
+  });
+  const rCont = JSON.parse(
+    readFileSync(
+      join(
+        contOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rCont.ciGate.found) {
+    throw new Error(
+      `continued promptfoo eval must count as CI gate: ${JSON.stringify(rCont)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -669,6 +756,12 @@ def test_credential_injection():
     suppressOut,
     mixedTarget,
     mixedOut,
+    chainedTarget,
+    chainedOut,
+    harnessTarget,
+    harnessOut,
+    contTarget,
+    contOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

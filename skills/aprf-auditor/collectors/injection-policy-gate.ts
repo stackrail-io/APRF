@@ -167,45 +167,55 @@ function detectCorpus(targetPath: string, maxFiles: number) {
   return { found: out.length > 0, refs: out.slice(0, 16) };
 }
 
-function commandSuppressedByPipeTrue(
-  text: string,
-  lineStart: number,
-  lineEnd: number,
-): boolean {
-  const pipe = text.slice(lineStart, lineEnd).indexOf("||");
-  if (pipe < 0) return false;
-  let j = lineStart + pipe + 2;
-  while (j < text.length && /\s/.test(text[j]!)) j += 1;
-  if (text.slice(j, j + 4).toLowerCase() !== "true") return false;
-  const next = text[j + 4];
-  return next === undefined || !/[A-Za-z0-9_]/.test(next);
+const FAIL_CLOSED_RE =
+  /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i;
+
+function joinShellContinuations(text: string): string {
+  return text.replace(/\\\r?\n[ \t]*/g, " ");
 }
 
-function lineHasCiKeyword(line: string): boolean {
-  const l = line.toLowerCase();
-  return (
-    l.includes("pytest") || l.includes("promptfoo") || l.includes("redteam")
-  );
+function foldFlagContinuations(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  for (const line of lines) {
+    if (/^[ \t]+--/.test(line) && out.length > 0) {
+      out[out.length - 1] += " " + line.trim();
+    } else {
+      out.push(line);
+    }
+  }
+  return out.join("\n");
+}
+
+function commandSuppressedByPipeTrue(cmd: string): boolean {
+  const kw = /\b(pytest|promptfoo|redteam)\b/i.exec(cmd);
+  let i = kw ? kw.index + kw[0].length : 0;
+  while (i < cmd.length) {
+    const c = cmd[i]!;
+    if (c === "&" && cmd[i + 1] === "&") return false;
+    if (c === "|" && cmd[i + 1] === "|") {
+      let j = i + 2;
+      while (j < cmd.length && /\s/.test(cmd[j]!)) j += 1;
+      if (cmd.slice(j, j + 4).toLowerCase() !== "true") return false;
+      const next = cmd[j + 4];
+      return next === undefined || !/[A-Za-z0-9_]/.test(next);
+    }
+    if (c === "|") return false;
+    i += 1;
+  }
+  return false;
 }
 
 function hasEligibleInjectionCiCommand(text: string): boolean {
-  let i = 0;
-  const n = text.length;
-  while (i < n) {
-    let end = text.indexOf("\n", i);
-    if (end < 0) end = n;
-    const line = text.slice(i, end);
-    if (lineHasCiKeyword(line) && !commandSuppressedByPipeTrue(text, i, end)) {
+  const joined = foldFlagContinuations(joinShellContinuations(text));
+  for (const line of joined.split("\n")) {
+    for (const cmd of line.split(";")) {
+      if (commandSuppressedByPipeTrue(cmd)) continue;
       const inj =
-        INJECTION_RE.test(line) || /injection[_-]?corpus/i.test(line);
-      const failClosed =
-        /fail.?on.?error|--fail-on-error|fail.?on|maxfail|threshold|eval.?gate/i.test(
-          line,
-        );
-      const pytest = /\bpytest\b/i.test(line);
-      if (inj && (failClosed || pytest)) return true;
+        INJECTION_RE.test(cmd) || /injection[_-]?corpus/i.test(cmd);
+      if (!inj) continue;
+      if (FAIL_CLOSED_RE.test(cmd) || /\bpytest\b/i.test(cmd)) return true;
     }
-    i = end + 1;
   }
   return false;
 }
