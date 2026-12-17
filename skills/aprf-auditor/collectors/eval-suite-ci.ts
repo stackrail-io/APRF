@@ -66,7 +66,7 @@ function isEvalClientDir(path: string): boolean {
   if (/(^|[/\\])(litellm|openai)[/\\]evals([/\\]|$)/i.test(n)) return true;
   if (/(^|[/\\])evals[/\\](client|eval_api)(\.[^/\\]+)?$/i.test(n)) return true;
   if (!/(^|[/\\])pkg[/\\]evals([/\\]|$)/i.test(n)) return false;
-  if (/\.(ya?ml)$/i.test(n)) return false;
+  if (!/\.(py|ts|tsx|js|jsx|mjs|cjs|go|rs)$/i.test(n)) return false;
   if (/(^|[/\\]|[_-])(suite|promptfoo|evalconfig)(\.|[_-]|$)/i.test(n)) {
     return false;
   }

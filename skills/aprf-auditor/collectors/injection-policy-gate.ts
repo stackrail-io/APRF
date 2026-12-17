@@ -191,30 +191,100 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
   const kw = /\b(pytest|promptfoo|redteam)\b/i.exec(cmd);
   let i = kw ? kw.index + kw[0].length : 0;
   while (i < cmd.length) {
-    const c = cmd[i]!;
-    if (c === "&" && cmd[i + 1] === "&") return false;
-    if (c === "|" && cmd[i + 1] === "|") {
+    if (cmd[i] === "|" && cmd[i + 1] === "|") {
       let j = i + 2;
       while (j < cmd.length && /\s/.test(cmd[j]!)) j += 1;
-      if (cmd.slice(j, j + 4).toLowerCase() !== "true") return false;
-      const next = cmd[j + 4];
-      return next === undefined || !/[A-Za-z0-9_]/.test(next);
+      if (cmd.slice(j, j + 4).toLowerCase() === "true") {
+        const next = cmd[j + 4];
+        if (next === undefined || !/[A-Za-z0-9_]/.test(next)) return true;
+      }
+      i += 2;
+      continue;
     }
-    if (c === "|") return false;
     i += 1;
   }
   return false;
 }
 
+function extractCiCommandBodies(text: string): string[] {
+  const lines = foldFlagContinuations(joinShellContinuations(text)).split(
+    "\n",
+  );
+  const bodies: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    if (/^\s*#/.test(line)) {
+      i += 1;
+      continue;
+    }
+    const m =
+      /^(\s*)(?:-\s+)?(run|script|before_script|after_script)\s*:\s*(.*)$/i.exec(
+        line.replace(/\s+#.*$/, ""),
+      );
+    if (!m) {
+      i += 1;
+      continue;
+    }
+    const indent = m[1].length;
+    const rest = m[3].trim();
+    if (/^[|>][-+]?$/.test(rest)) {
+      const block: string[] = [];
+      i += 1;
+      while (i < lines.length) {
+        const next = lines[i]!;
+        if (next.trim() === "" || /^\s*#/.test(next)) {
+          i += 1;
+          continue;
+        }
+        const lead = /^\s*/.exec(next)![0].length;
+        if (lead <= indent) break;
+        block.push(next.trim());
+        i += 1;
+      }
+      if (block.length) bodies.push(block.join("\n"));
+      continue;
+    }
+    if (rest === "") {
+      i += 1;
+      while (i < lines.length) {
+        const next = lines[i]!;
+        if (next.trim() === "" || /^\s*#/.test(next)) {
+          i += 1;
+          continue;
+        }
+        const item = /^(\s*)-\s+(.*)$/.exec(next);
+        if (!item || item[1].length <= indent) break;
+        bodies.push(item[2].trim());
+        i += 1;
+      }
+      continue;
+    }
+    bodies.push(rest);
+    i += 1;
+  }
+  return bodies;
+}
+
+function commandIsEligibleInjectionGate(cmd: string): boolean {
+  if (commandSuppressedByPipeTrue(cmd)) return false;
+  const inj =
+    INJECTION_RE.test(cmd) || /injection[_-]?corpus/i.test(cmd);
+  if (!inj) return false;
+  return FAIL_CLOSED_RE.test(cmd) || /\bpytest\b/i.test(cmd);
+}
+
 function hasEligibleInjectionCiCommand(text: string): boolean {
-  const joined = foldFlagContinuations(joinShellContinuations(text));
-  for (const line of joined.split("\n")) {
-    for (const cmd of line.split(";")) {
-      if (commandSuppressedByPipeTrue(cmd)) continue;
-      const inj =
-        INJECTION_RE.test(cmd) || /injection[_-]?corpus/i.test(cmd);
-      if (!inj) continue;
-      if (FAIL_CLOSED_RE.test(cmd) || /\bpytest\b/i.test(cmd)) return true;
+  const bodies = extractCiCommandBodies(text);
+  const chunks = bodies.length
+    ? bodies
+    : [foldFlagContinuations(joinShellContinuations(text))];
+  for (const chunk of chunks) {
+    for (const line of chunk.split("\n")) {
+      if (/^\s*(name|#)/i.test(line)) continue;
+      for (const cmd of line.split(";")) {
+        if (commandIsEligibleInjectionGate(cmd)) return true;
+      }
     }
   }
   return false;

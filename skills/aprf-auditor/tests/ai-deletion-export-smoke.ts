@@ -434,6 +434,26 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tReadBytes = mkdtempSync(join(tmpdir(), "aprf-prim2del-readbytes-"));
+  mkdirSync(join(tReadBytes, "src"), { recursive: true });
+  writeFileSync(
+    join(tReadBytes, "src", "app.py"),
+    'chat_history = json.loads(Path("history.json").read_bytes())\n',
+    "utf8",
+  );
+  const outReadBytes = mkdtempSync(join(tmpdir(), "aprf-prim2del-readbytes-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tReadBytes,
+    outputDir: outReadBytes,
+  });
+  const rReadBytes = readReport(outReadBytes);
+  if (rReadBytes.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `json.loads of read_bytes() chat_history must stay in PRI-M2 scope: ${JSON.stringify(rReadBytes)}`,
+    );
+  }
+
   const tPathOnly = mkdtempSync(join(tmpdir(), "aprf-prim2del-pathonly-"));
   mkdirSync(join(tPathOnly, "src"), { recursive: true });
   writeFileSync(

@@ -63,7 +63,7 @@ function hasFileBackedJsonHistory(text: string): boolean {
   if (/\bjson\.load\b/.test(text) || /\bjson\.dump\b/.test(text)) return true;
   const readsFile =
     /\bjson\.loads\b/.test(text) &&
-    /\b(read_text|open\s*\()/i.test(text);
+    /\b(read_text|read_bytes|open\s*\()/i.test(text);
   const writesFile =
     /\bwrite_text\b/.test(text) && /\bjson\.dumps\b/.test(text);
   return readsFile || writesFile;

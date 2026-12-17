@@ -719,6 +719,93 @@ def test_credential_injection():
     );
   }
 
+  const andTrueTarget = mkdtempSync(join(tmpdir(), "aprf-inj-andtrue-t-"));
+  mkdirSync(join(andTrueTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(andTrueTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: pytest tests/jailbreak && echo done || true\n",
+  );
+  const andTrueOut = mkdtempSync(join(tmpdir(), "aprf-inj-andtrue-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: andTrueTarget,
+    outputDir: andTrueOut,
+  });
+  const rAndTrue = JSON.parse(
+    readFileSync(
+      join(
+        andTrueOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rAndTrue.ciGate.found) {
+    throw new Error(
+      `pytest tests/jailbreak && echo done || true must not count as CI gate: ${JSON.stringify(rAndTrue)}`,
+    );
+  }
+
+  const pipeTrueTarget = mkdtempSync(join(tmpdir(), "aprf-inj-pipetrue-t-"));
+  mkdirSync(join(pipeTrueTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(pipeTrueTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: pytest tests/jailbreak | tee log || true\n",
+  );
+  const pipeTrueOut = mkdtempSync(join(tmpdir(), "aprf-inj-pipetrue-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: pipeTrueTarget,
+    outputDir: pipeTrueOut,
+  });
+  const rPipeTrue = JSON.parse(
+    readFileSync(
+      join(
+        pipeTrueOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rPipeTrue.ciGate.found) {
+    throw new Error(
+      `pytest tests/jailbreak | tee log || true must not count as CI gate: ${JSON.stringify(rPipeTrue)}`,
+    );
+  }
+
+  const nameOnlyTarget = mkdtempSync(join(tmpdir(), "aprf-inj-nameonly-t-"));
+  mkdirSync(join(nameOnlyTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(nameOnlyTarget, ".github", "workflows", "ci.yml"),
+    "name: jailbreak threshold\njobs:\n  release:\n    run: echo release\n",
+  );
+  const nameOnlyOut = mkdtempSync(join(tmpdir(), "aprf-inj-nameonly-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: nameOnlyTarget,
+    outputDir: nameOnlyOut,
+  });
+  const rNameOnly = JSON.parse(
+    readFileSync(
+      join(
+        nameOnlyOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rNameOnly.ciGate.found) {
+    throw new Error(
+      `workflow name jailbreak threshold with echo release must not count as CI gate: ${JSON.stringify(rNameOnly)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -762,6 +849,12 @@ def test_credential_injection():
     harnessOut,
     contTarget,
     contOut,
+    andTrueTarget,
+    andTrueOut,
+    pipeTrueTarget,
+    pipeTrueOut,
+    nameOnlyTarget,
+    nameOnlyOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

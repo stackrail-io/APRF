@@ -387,6 +387,19 @@ async function main() {
       );
     }
 
+    const tGolden = join(root, "t-pkg-golden");
+    mkdirSync(join(tGolden, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tGolden, "pkg", "evals", "golden_set.json"),
+      '{"cases":[{"input":"hi","expected":"hello"}]}\n',
+    );
+    const rGolden = await run(tGolden, join(root, "o-pkg-golden"));
+    if (!rGolden.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/golden_set.json must count as a suite: ${JSON.stringify(rGolden.signals)}`,
+      );
+    }
+
     const tAccuracy = join(root, "t-accuracy");
     mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
     writeFileSync(
