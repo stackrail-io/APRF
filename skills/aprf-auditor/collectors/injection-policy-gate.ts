@@ -228,6 +228,22 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
   return false;
 }
 
+function decodeYamlQuotedScalar(raw: string): string {
+  if (raw.length < 2) return raw;
+  if (raw.startsWith("'") && raw.endsWith("'")) {
+    return raw.slice(1, -1).replace(/''/g, "'");
+  }
+  if (raw.startsWith('"') && raw.endsWith('"')) {
+    return raw.slice(1, -1).replace(/\\([\\nrt"])/g, (_, ch: string) => {
+      if (ch === "n") return "\n";
+      if (ch === "t") return "\t";
+      if (ch === "r") return "\r";
+      return ch;
+    });
+  }
+  return raw;
+}
+
 function extractCiCommandBodies(text: string): string[] {
   const lines = foldFlagContinuations(joinShellContinuations(text)).split(
     "\n",
@@ -295,12 +311,12 @@ function extractCiCommandBodies(text: string): string[] {
           if (block.length) bodies.push(block.join("\n"));
           continue;
         }
-        bodies.push(itemRest);
+        bodies.push(decodeYamlQuotedScalar(itemRest));
         i += 1;
       }
       continue;
     }
-    bodies.push(rest);
+    bodies.push(decodeYamlQuotedScalar(rest));
     i += 1;
   }
   return bodies;
