@@ -70,6 +70,9 @@ function isEvalClientDir(path: string): boolean {
   if (/(^|[/\\]|[_-])(suite|promptfoo|evalconfig)(\.|[_-]|$)/i.test(n)) {
     return false;
   }
+  if (/(^|[/\\])test[^/\\]*\.(py|ts|tsx|js|jsx|mjs|cjs|go|rs)$/i.test(n)) {
+    return false;
+  }
   return true;
 }
 

@@ -400,6 +400,19 @@ async function main() {
       );
     }
 
+    const tPkgTest = join(root, "t-pkg-test");
+    mkdirSync(join(tPkgTest, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgTest, "pkg", "evals", "test_accuracy.py"),
+      "def test_accuracy():\n    assert True\n",
+    );
+    const rPkgTest = await run(tPkgTest, join(root, "o-pkg-test"));
+    if (!rPkgTest.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/test_accuracy.py must count as a suite: ${JSON.stringify(rPkgTest.signals)}`,
+      );
+    }
+
     const tAccuracy = join(root, "t-accuracy");
     mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
     writeFileSync(

@@ -190,8 +190,31 @@ function foldFlagContinuations(text: string): string {
 function commandSuppressedByPipeTrue(cmd: string): boolean {
   const kw = /\b(pytest|promptfoo|redteam)\b/i.exec(cmd);
   let i = kw ? kw.index + kw[0].length : 0;
+  let quote: "'" | '"' | "`" | null = null;
+  let escape = false;
   while (i < cmd.length) {
-    if (cmd[i] === "|" && cmd[i + 1] === "|") {
+    const c = cmd[i]!;
+    if (quote) {
+      if (escape) {
+        escape = false;
+        i += 1;
+        continue;
+      }
+      if (c === "\\" && quote !== "'") {
+        escape = true;
+        i += 1;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") {
+      quote = c;
+      i += 1;
+      continue;
+    }
+    if (c === "|" && cmd[i + 1] === "|") {
       let j = i + 2;
       while (j < cmd.length && /\s/.test(cmd[j]!)) j += 1;
       if (cmd.slice(j, j + 4).toLowerCase() === "true") {
@@ -254,8 +277,26 @@ function extractCiCommandBodies(text: string): string[] {
           continue;
         }
         const item = /^(\s*)-\s+(.*)$/.exec(next);
-        if (!item || item[1].length <= indent) break;
-        bodies.push(item[2].trim());
+        if (!item || item[1].length < indent) break;
+        const itemRest = item[2].trim();
+        if (/^[|>][-+]?$/.test(itemRest)) {
+          const block: string[] = [];
+          i += 1;
+          while (i < lines.length) {
+            const inner = lines[i]!;
+            if (inner.trim() === "" || /^\s*#/.test(inner)) {
+              i += 1;
+              continue;
+            }
+            const lead = /^\s*/.exec(inner)![0].length;
+            if (lead <= item[1].length) break;
+            block.push(inner.trim());
+            i += 1;
+          }
+          if (block.length) bodies.push(block.join("\n"));
+          continue;
+        }
+        bodies.push(itemRest);
         i += 1;
       }
       continue;
