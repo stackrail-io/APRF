@@ -959,6 +959,120 @@ def test_credential_injection():
     );
   }
 
+  const afterScriptTarget = mkdtempSync(join(tmpdir(), "aprf-inj-after-t-"));
+  writeFileSync(
+    join(afterScriptTarget, ".gitlab-ci.yml"),
+    "test:\n  after_script:\n    - pytest tests/jailbreak\n",
+  );
+  const afterScriptOut = mkdtempSync(join(tmpdir(), "aprf-inj-after-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: afterScriptTarget,
+    outputDir: afterScriptOut,
+  });
+  const rAfterScript = JSON.parse(
+    readFileSync(
+      join(
+        afterScriptOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rAfterScript.ciGate.found) {
+    throw new Error(
+      `GitLab after_script must not count as CI gate: ${JSON.stringify(rAfterScript)}`,
+    );
+  }
+
+  const foldedTarget = mkdtempSync(join(tmpdir(), "aprf-inj-folded-t-"));
+  mkdirSync(join(foldedTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(foldedTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    run: 'pytest\n      tests/jailbreak'\n",
+  );
+  const foldedOut = mkdtempSync(join(tmpdir(), "aprf-inj-folded-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: foldedTarget,
+    outputDir: foldedOut,
+  });
+  const rFolded = JSON.parse(
+    readFileSync(
+      join(
+        foldedOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rFolded.ciGate.found) {
+    throw new Error(
+      `folded YAML run: 'pytest tests/jailbreak' must count as CI gate: ${JSON.stringify(rFolded)}`,
+    );
+  }
+
+  const metaTarget = mkdtempSync(join(tmpdir(), "aprf-inj-meta-t-"));
+  mkdirSync(join(metaTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(metaTarget, ".github", "workflows", "gate.yml"),
+    "name: Jailbreak threshold\njobs:\n  check:\n    steps:\n      - name: Jailbreak threshold check\n        uses: example/action@v1\n",
+  );
+  const metaOut = mkdtempSync(join(tmpdir(), "aprf-inj-meta-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: metaTarget,
+    outputDir: metaOut,
+  });
+  const rMeta = JSON.parse(
+    readFileSync(
+      join(
+        metaOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rMeta.ciGate.found) {
+    throw new Error(
+      `workflow metadata without a command hook must not count as CI gate: ${JSON.stringify(rMeta)}`,
+    );
+  }
+
+  const jenkinsTarget = mkdtempSync(join(tmpdir(), "aprf-inj-jenkins-t-"));
+  writeFileSync(
+    join(jenkinsTarget, "Jenkinsfile"),
+    "node { sh 'pytest tests/jailbreak' }\n",
+  );
+  const jenkinsOut = mkdtempSync(join(tmpdir(), "aprf-inj-jenkins-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: jenkinsTarget,
+    outputDir: jenkinsOut,
+  });
+  const rJenkins = JSON.parse(
+    readFileSync(
+      join(
+        jenkinsOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rJenkins.ciGate.found) {
+    throw new Error(
+      `Jenkinsfile sh pytest jailbreak must count as CI gate: ${JSON.stringify(rJenkins)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -1018,6 +1132,14 @@ def test_credential_injection():
     glEqualOut,
     glBlockTarget,
     glBlockOut,
+    afterScriptTarget,
+    afterScriptOut,
+    foldedTarget,
+    foldedOut,
+    metaTarget,
+    metaOut,
+    jenkinsTarget,
+    jenkinsOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }

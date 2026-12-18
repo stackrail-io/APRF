@@ -228,6 +228,62 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
   return false;
 }
 
+function yamlQuotedScalarClosed(raw: string): boolean {
+  if (raw.length === 0) return true;
+  const q = raw[0]!;
+  if (q !== "'" && q !== '"') return true;
+  if (q === "'") {
+    let i = 1;
+    while (i < raw.length) {
+      if (raw[i] === "'") {
+        if (raw[i + 1] === "'") {
+          i += 2;
+          continue;
+        }
+        return i === raw.length - 1;
+      }
+      i += 1;
+    }
+    return false;
+  }
+  let escape = false;
+  for (let i = 1; i < raw.length; i += 1) {
+    const c = raw[i]!;
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (c === "\\") {
+      escape = true;
+      continue;
+    }
+    if (c === '"') return i === raw.length - 1;
+  }
+  return false;
+}
+
+function takeFoldedYamlScalar(
+  lines: string[],
+  start: number,
+  rest: string,
+  indent: number,
+): { value: string; next: number } {
+  let acc = rest;
+  let i = start;
+  while (!yamlQuotedScalarClosed(acc) && i + 1 < lines.length) {
+    const next = lines[i + 1]!;
+    if (next.trim() === "" || /^\s*#/.test(next)) {
+      i += 1;
+      continue;
+    }
+    const lead = /^\s*/.exec(next)![0].length;
+    if (lead <= indent) break;
+    acc += " " + next.trim();
+    i += 1;
+  }
+  return { value: decodeYamlQuotedScalar(acc), next: i };
+}
+
 function decodeYamlQuotedScalar(raw: string): string {
   if (raw.length < 2) return raw;
   if (raw.startsWith("'") && raw.endsWith("'")) {
@@ -257,7 +313,7 @@ function extractCiCommandBodies(text: string): string[] {
       continue;
     }
     const m =
-      /^(\s*)(?:-\s+)?(run|script|before_script|after_script)\s*:\s*(.*)$/i.exec(
+      /^(\s*)(?:-\s+)?(run|script|before_script)\s*:\s*(.*)$/i.exec(
         line.replace(/\s+#.*$/, ""),
       );
     if (!m) {
@@ -311,13 +367,20 @@ function extractCiCommandBodies(text: string): string[] {
           if (block.length) bodies.push(block.join("\n"));
           continue;
         }
-        bodies.push(decodeYamlQuotedScalar(itemRest));
-        i += 1;
+        const taken = takeFoldedYamlScalar(
+          lines,
+          i,
+          itemRest,
+          item[1].length,
+        );
+        bodies.push(taken.value);
+        i = taken.next + 1;
       }
       continue;
     }
-    bodies.push(decodeYamlQuotedScalar(rest));
-    i += 1;
+    const taken = takeFoldedYamlScalar(lines, i, rest, indent);
+    bodies.push(taken.value);
+    i = taken.next + 1;
   }
   return bodies;
 }
@@ -332,12 +395,24 @@ function commandIsEligibleInjectionGate(cmd: string): boolean {
 
 function hasEligibleInjectionCiCommand(text: string): boolean {
   const bodies = extractCiCommandBodies(text);
+  const hasYamlHooks =
+    /(^|\n)\s*(?:-\s+)?(run|script|before_script|after_script)\s*:/i.test(
+      text,
+    );
   const chunks = bodies.length
     ? bodies
-    : [foldFlagContinuations(joinShellContinuations(text))];
+    : hasYamlHooks
+      ? []
+      : [foldFlagContinuations(joinShellContinuations(text))];
   for (const chunk of chunks) {
     for (const line of chunk.split("\n")) {
-      if (/^\s*(name|#)/i.test(line)) continue;
+      if (
+        /^\s*(-\s+)?((name|uses|with|env|id|if|needs|runs-on|description)\s*:|#)/i.test(
+          line,
+        )
+      ) {
+        continue;
+      }
       for (const cmd of line.split(";")) {
         if (commandIsEligibleInjectionGate(cmd)) return true;
       }
@@ -368,6 +443,12 @@ function detectCiGate(targetPath: string, maxFiles: number) {
         refs.push(r);
       }
     }
+  }
+  const jenkins = join(targetPath, "Jenkinsfile");
+  if (existsSync(jenkins)) {
+    const r = rel(targetPath, jenkins);
+    const text = readText(jenkins) || "";
+    if (isInjectionCiGate(r, text)) refs.push(r);
   }
   const more = collectRefs(
     targetPath,
