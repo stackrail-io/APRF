@@ -835,6 +835,41 @@ def test_credential_injection():
     );
   }
 
+  const quotedPytestTarget = mkdtempSync(
+    join(tmpdir(), "aprf-inj-quotedpytest-t-"),
+  );
+  mkdirSync(join(quotedPytestTarget, ".github", "workflows"), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(quotedPytestTarget, ".github", "workflows", "ci.yml"),
+    'jobs:\n  inj:\n    run: |\n      "pytest" tests/jailbreak || true\n',
+  );
+  const quotedPytestOut = mkdtempSync(
+    join(tmpdir(), "aprf-inj-quotedpytest-o-"),
+  );
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: quotedPytestTarget,
+    outputDir: quotedPytestOut,
+  });
+  const rQuotedPytest = JSON.parse(
+    readFileSync(
+      join(
+        quotedPytestOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rQuotedPytest.ciGate.found) {
+    throw new Error(
+      `"pytest" tests/jailbreak || true must not count as CI gate: ${JSON.stringify(rQuotedPytest)}`,
+    );
+  }
+
   const glEqualTarget = mkdtempSync(join(tmpdir(), "aprf-inj-glequal-t-"));
   writeFileSync(
     join(glEqualTarget, ".gitlab-ci.yml"),
@@ -942,6 +977,8 @@ def test_credential_injection():
     nameOnlyOut,
     quotedTrueTarget,
     quotedTrueOut,
+    quotedPytestTarget,
+    quotedPytestOut,
     glEqualTarget,
     glEqualOut,
     glBlockTarget,

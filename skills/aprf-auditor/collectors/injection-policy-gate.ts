@@ -188,8 +188,7 @@ function foldFlagContinuations(text: string): string {
 }
 
 function commandSuppressedByPipeTrue(cmd: string): boolean {
-  const kw = /\b(pytest|promptfoo|redteam)\b/i.exec(cmd);
-  let i = kw ? kw.index + kw[0].length : 0;
+  let i = 0;
   let quote: "'" | '"' | "`" | null = null;
   let escape = false;
   while (i < cmd.length) {
