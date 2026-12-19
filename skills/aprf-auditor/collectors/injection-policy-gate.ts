@@ -228,10 +228,10 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
   return false;
 }
 
-function yamlQuotedScalarClosed(raw: string): boolean {
-  if (raw.length === 0) return true;
+function yamlQuotedScalarEnd(raw: string): number {
+  if (raw.length < 2) return -1;
   const q = raw[0]!;
-  if (q !== "'" && q !== '"') return true;
+  if (q !== "'" && q !== '"') return -1;
   if (q === "'") {
     let i = 1;
     while (i < raw.length) {
@@ -240,11 +240,11 @@ function yamlQuotedScalarClosed(raw: string): boolean {
           i += 2;
           continue;
         }
-        return i === raw.length - 1;
+        return i;
       }
       i += 1;
     }
-    return false;
+    return -1;
   }
   let escape = false;
   for (let i = 1; i < raw.length; i += 1) {
@@ -257,20 +257,28 @@ function yamlQuotedScalarClosed(raw: string): boolean {
       escape = true;
       continue;
     }
-    if (c === '"') return i === raw.length - 1;
+    if (c === '"') return i;
   }
-  return false;
+  return -1;
 }
 
-function takeFoldedYamlScalar(
+function yamlQuotedScalarClosed(raw: string): boolean {
+  const end = yamlQuotedScalarEnd(raw);
+  if (end < 0) return false;
+  return /^\s*(#.*)?$/.test(raw.slice(end + 1));
+}
+
+function takeYamlScalar(
   lines: string[],
   start: number,
   rest: string,
   indent: number,
 ): { value: string; next: number } {
+  const quoted = rest.startsWith("'") || rest.startsWith('"');
   let acc = rest;
   let i = start;
-  while (!yamlQuotedScalarClosed(acc) && i + 1 < lines.length) {
+  while (i + 1 < lines.length) {
+    if (quoted && yamlQuotedScalarClosed(acc)) break;
     const next = lines[i + 1]!;
     if (next.trim() === "" || /^\s*#/.test(next)) {
       i += 1;
@@ -280,24 +288,184 @@ function takeFoldedYamlScalar(
     if (lead <= indent) break;
     acc += " " + next.trim();
     i += 1;
+    if (quoted && yamlQuotedScalarClosed(acc)) break;
   }
   return { value: decodeYamlQuotedScalar(acc), next: i };
 }
 
 function decodeYamlQuotedScalar(raw: string): string {
-  if (raw.length < 2) return raw;
-  if (raw.startsWith("'") && raw.endsWith("'")) {
-    return raw.slice(1, -1).replace(/''/g, "'");
+  const end = yamlQuotedScalarEnd(raw);
+  if (end < 0) {
+    return raw.replace(/\s+#.*$/, "").trim();
   }
-  if (raw.startsWith('"') && raw.endsWith('"')) {
-    return raw.slice(1, -1).replace(/\\([\\nrt"])/g, (_, ch: string) => {
-      if (ch === "n") return "\n";
-      if (ch === "t") return "\t";
-      if (ch === "r") return "\r";
-      return ch;
-    });
+  const inner = raw.slice(1, end);
+  if (raw[0] === "'") return inner.replace(/''/g, "'");
+  return inner.replace(/\\([\\nrt"])/g, (_, ch: string) => {
+    if (ch === "n") return "\n";
+    if (ch === "t") return "\t";
+    if (ch === "r") return "\r";
+    return ch;
+  });
+}
+
+function jobAllowsFailure(
+  lines: string[],
+  hookIndex: number,
+  hookIndent: number,
+): boolean {
+  let jobStart = hookIndex;
+  let jobIndent = 0;
+  for (let j = hookIndex; j >= 0; j -= 1) {
+    const lead = /^\s*/.exec(lines[j]!)![0].length;
+    if (lead < hookIndent && /^\s*[\w./-]+\s*:/.test(lines[j]!)) {
+      jobStart = j;
+      jobIndent = lead;
+      break;
+    }
   }
-  return raw;
+  for (let j = jobStart; j < lines.length; j += 1) {
+    const lead = /^\s*/.exec(lines[j]!)![0].length;
+    if (j > jobStart && lead <= jobIndent) break;
+    if (/allow_failure\s*:\s*true\b/i.test(lines[j]!)) return true;
+  }
+  return false;
+}
+
+function stepContinueOnError(
+  lines: string[],
+  hookIndex: number,
+  hookIndent: number,
+): boolean {
+  const hookLine = lines[hookIndex]!;
+  const dashOnHook = /^(\s*)-\s+/.exec(hookLine);
+  let start = hookIndex;
+  let dashIndent = hookIndent;
+  if (dashOnHook) {
+    dashIndent = dashOnHook[1].length;
+  } else {
+    for (let j = hookIndex - 1; j >= 0; j -= 1) {
+      const d = /^(\s*)-\s+/.exec(lines[j]!);
+      if (d && d[1].length < hookIndent) {
+        start = j;
+        dashIndent = d[1].length;
+        break;
+      }
+    }
+  }
+  for (let j = start; j < lines.length; j += 1) {
+    const lead = /^\s*/.exec(lines[j]!)![0].length;
+    if (j > start && lead <= dashIndent) break;
+    if (/continue-on-error\s*:\s*true\b/i.test(lines[j]!)) return true;
+  }
+  return false;
+}
+
+function hookIsOptional(
+  lines: string[],
+  hookIndex: number,
+  hookIndent: number,
+): boolean {
+  return (
+    stepContinueOnError(lines, hookIndex, hookIndent) ||
+    jobAllowsFailure(lines, hookIndex, hookIndent)
+  );
+}
+
+function readBlockScalar(
+  lines: string[],
+  start: number,
+  indent: number,
+  fold: boolean,
+): { value: string; next: number } {
+  const block: string[] = [];
+  let i = start;
+  while (i < lines.length) {
+    const next = lines[i]!;
+    if (next.trim() === "" || /^\s*#/.test(next)) {
+      i += 1;
+      continue;
+    }
+    const lead = /^\s*/.exec(next)![0].length;
+    if (lead <= indent) break;
+    block.push(next.trim());
+    i += 1;
+  }
+  return { value: block.join(fold ? " " : "\n"), next: i };
+}
+
+function extractJenkinsShPayloads(
+  text: string,
+): { cmd: string; ignored: boolean }[] {
+  const out: { cmd: string; ignored: boolean }[] = [];
+  const isWordStart = (idx: number) =>
+    idx === 0 || !/[A-Za-z0-9_]/.test(text[idx - 1]!);
+  let i = 0;
+  while (i < text.length) {
+    if (
+      isWordStart(i) &&
+      text.startsWith("sh", i) &&
+      (text[i + 2] === undefined || !/[A-Za-z0-9_]/.test(text[i + 2]!))
+    ) {
+      let j = i + 2;
+      while (j < text.length && /\s/.test(text[j]!)) j += 1;
+      if (text[j] === "'" || text[j] === '"') {
+        const q = text[j]!;
+        let inner = "";
+        let k = j + 1;
+        let esc = false;
+        while (k < text.length) {
+          const c = text[k]!;
+          if (esc) {
+            inner += c;
+            esc = false;
+            k += 1;
+            continue;
+          }
+          if (c === "\\" && q === '"') {
+            esc = true;
+            k += 1;
+            continue;
+          }
+          if (c === q) break;
+          inner += c;
+          k += 1;
+        }
+        out.push({ cmd: inner, ignored: false });
+        i = k + 1;
+        continue;
+      }
+      if (text[j] === "(") {
+        let depth = 1;
+        let k = j + 1;
+        while (k < text.length && depth > 0) {
+          const c = text[k]!;
+          if (c === "'" || c === '"') {
+            const q = c;
+            k += 1;
+            while (k < text.length && text[k] !== q) {
+              if (text[k] === "\\" && q === '"') k += 1;
+              k += 1;
+            }
+            k += 1;
+            continue;
+          }
+          if (c === "(") depth += 1;
+          else if (c === ")") depth -= 1;
+          if (depth > 0) k += 1;
+        }
+        const inside = text.slice(j + 1, k);
+        const ignored =
+          /returnStatus\s*:\s*true/i.test(inside) &&
+          !/!=\s*0|==\s*0/.test(inside);
+        const sm = /script\s*:\s*(['"])([\s\S]*?)\1/i.exec(inside);
+        if (sm) out.push({ cmd: sm[2], ignored });
+        i = k + 1;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return out;
 }
 
 function extractCiCommandBodies(text: string): string[] {
@@ -320,23 +488,19 @@ function extractCiCommandBodies(text: string): string[] {
       i += 1;
       continue;
     }
+    const hookIndex = i;
     const indent = m[1].length;
     const rest = m[3].trim();
+    const optional = hookIsOptional(lines, hookIndex, indent);
     if (/^[|>][-+]?$/.test(rest)) {
-      const block: string[] = [];
-      i += 1;
-      while (i < lines.length) {
-        const next = lines[i]!;
-        if (next.trim() === "" || /^\s*#/.test(next)) {
-          i += 1;
-          continue;
-        }
-        const lead = /^\s*/.exec(next)![0].length;
-        if (lead <= indent) break;
-        block.push(next.trim());
-        i += 1;
-      }
-      if (block.length) bodies.push(block.join("\n"));
+      const block = readBlockScalar(
+        lines,
+        i + 1,
+        indent,
+        rest.startsWith(">"),
+      );
+      if (block.value && !optional) bodies.push(block.value);
+      i = block.next;
       continue;
     }
     if (rest === "") {
@@ -351,35 +515,29 @@ function extractCiCommandBodies(text: string): string[] {
         if (!item || item[1].length < indent) break;
         const itemRest = item[2].trim();
         if (/^[|>][-+]?$/.test(itemRest)) {
-          const block: string[] = [];
-          i += 1;
-          while (i < lines.length) {
-            const inner = lines[i]!;
-            if (inner.trim() === "" || /^\s*#/.test(inner)) {
-              i += 1;
-              continue;
-            }
-            const lead = /^\s*/.exec(inner)![0].length;
-            if (lead <= item[1].length) break;
-            block.push(inner.trim());
-            i += 1;
-          }
-          if (block.length) bodies.push(block.join("\n"));
+          const block = readBlockScalar(
+            lines,
+            i + 1,
+            item[1].length,
+            itemRest.startsWith(">"),
+          );
+          if (block.value && !optional) bodies.push(block.value);
+          i = block.next;
           continue;
         }
-        const taken = takeFoldedYamlScalar(
+        const taken = takeYamlScalar(
           lines,
           i,
           itemRest,
           item[1].length,
         );
-        bodies.push(taken.value);
+        if (taken.value && !optional) bodies.push(taken.value);
         i = taken.next + 1;
       }
       continue;
     }
-    const taken = takeFoldedYamlScalar(lines, i, rest, indent);
-    bodies.push(taken.value);
+    const taken = takeYamlScalar(lines, i, rest, indent);
+    if (taken.value && !optional) bodies.push(taken.value);
     i = taken.next + 1;
   }
   return bodies;
@@ -393,7 +551,15 @@ function commandIsEligibleInjectionGate(cmd: string): boolean {
   return FAIL_CLOSED_RE.test(cmd) || /\bpytest\b/i.test(cmd);
 }
 
-function hasEligibleInjectionCiCommand(text: string): boolean {
+function hasEligibleInjectionCiCommand(path: string, text: string): boolean {
+  if (/Jenkinsfile/i.test(path)) {
+    const payloads = extractJenkinsShPayloads(text);
+    if (payloads.length) {
+      return payloads.some(
+        (p) => !p.ignored && commandIsEligibleInjectionGate(p.cmd),
+      );
+    }
+  }
   const bodies = extractCiCommandBodies(text);
   const hasYamlHooks =
     /(^|\n)\s*(?:-\s+)?(run|script|before_script|after_script)\s*:/i.test(
@@ -405,7 +571,17 @@ function hasEligibleInjectionCiCommand(text: string): boolean {
       ? []
       : [foldFlagContinuations(joinShellContinuations(text))];
   for (const chunk of chunks) {
+    let envIndent = -1;
     for (const line of chunk.split("\n")) {
+      const lead = /^\s*/.exec(line)![0].length;
+      if (/^\s*(-\s+)?env\s*:/i.test(line)) {
+        envIndent = lead;
+        continue;
+      }
+      if (envIndent >= 0) {
+        if (lead <= envIndent) envIndent = -1;
+        else continue;
+      }
       if (
         /^\s*(-\s+)?((name|uses|with|env|id|if|needs|runs-on|description)\s*:|#)/i.test(
           line,
@@ -426,7 +602,7 @@ function isInjectionCiGate(path: string, text: string): boolean {
   const injection =
     INJECTION_RE.test(text) || /injection[_-]?corpus/i.test(text);
   if (!injection) return false;
-  return hasEligibleInjectionCiCommand(text);
+  return hasEligibleInjectionCiCommand(path, text);
 }
 
 function detectCiGate(targetPath: string, maxFiles: number) {

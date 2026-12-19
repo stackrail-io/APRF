@@ -1073,6 +1073,260 @@ def test_credential_injection():
     );
   }
 
+  const jenkinsTrueTarget = mkdtempSync(join(tmpdir(), "aprf-inj-jenkinstrue-t-"));
+  writeFileSync(
+    join(jenkinsTrueTarget, "Jenkinsfile"),
+    "node { sh 'pytest tests/jailbreak || true' }\n",
+  );
+  const jenkinsTrueOut = mkdtempSync(join(tmpdir(), "aprf-inj-jenkinstrue-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: jenkinsTrueTarget,
+    outputDir: jenkinsTrueOut,
+  });
+  const rJenkinsTrue = JSON.parse(
+    readFileSync(
+      join(
+        jenkinsTrueOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rJenkinsTrue.ciGate.found) {
+    throw new Error(
+      `Jenkinsfile sh '|| true' must not count as CI gate: ${JSON.stringify(rJenkinsTrue)}`,
+    );
+  }
+
+  const jenkinsRetTarget = mkdtempSync(join(tmpdir(), "aprf-inj-jenkinsret-t-"));
+  writeFileSync(
+    join(jenkinsRetTarget, "Jenkinsfile"),
+    "node {\n  sh(returnStatus: true, script: 'pytest tests/jailbreak')\n}\n",
+  );
+  const jenkinsRetOut = mkdtempSync(join(tmpdir(), "aprf-inj-jenkinsret-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: jenkinsRetTarget,
+    outputDir: jenkinsRetOut,
+  });
+  const rJenkinsRet = JSON.parse(
+    readFileSync(
+      join(
+        jenkinsRetOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rJenkinsRet.ciGate.found) {
+    throw new Error(
+      `Jenkinsfile returnStatus: true must not count as CI gate: ${JSON.stringify(rJenkinsRet)}`,
+    );
+  }
+
+  const coeTarget = mkdtempSync(join(tmpdir(), "aprf-inj-coe-t-"));
+  mkdirSync(join(coeTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(coeTarget, ".github", "workflows", "ci.yml"),
+    "jobs:\n  inj:\n    steps:\n      - continue-on-error: true\n        run: pytest tests/jailbreak\n",
+  );
+  const coeOut = mkdtempSync(join(tmpdir(), "aprf-inj-coe-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: coeTarget,
+    outputDir: coeOut,
+  });
+  const rCoe = JSON.parse(
+    readFileSync(
+      join(
+        coeOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rCoe.ciGate.found) {
+    throw new Error(
+      `continue-on-error: true run must not count as CI gate: ${JSON.stringify(rCoe)}`,
+    );
+  }
+
+  const allowTarget = mkdtempSync(join(tmpdir(), "aprf-inj-allow-t-"));
+  writeFileSync(
+    join(allowTarget, ".gitlab-ci.yml"),
+    "opt:\n  allow_failure: true\n  script: pytest tests/jailbreak\nreq:\n  script: pytest tests/jailbreak\n",
+  );
+  const allowOut = mkdtempSync(join(tmpdir(), "aprf-inj-allow-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: allowTarget,
+    outputDir: allowOut,
+  });
+  const rAllow = JSON.parse(
+    readFileSync(
+      join(
+        allowOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rAllow.ciGate.found) {
+    throw new Error(
+      `blocking GitLab job must remain a gate when another job allows failure: ${JSON.stringify(rAllow)}`,
+    );
+  }
+
+  const allowOnlyTarget = mkdtempSync(join(tmpdir(), "aprf-inj-allowonly-t-"));
+  writeFileSync(
+    join(allowOnlyTarget, ".gitlab-ci.yml"),
+    "opt:\n  allow_failure: true\n  script: pytest tests/jailbreak\n",
+  );
+  const allowOnlyOut = mkdtempSync(join(tmpdir(), "aprf-inj-allowonly-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: allowOnlyTarget,
+    outputDir: allowOnlyOut,
+  });
+  const rAllowOnly = JSON.parse(
+    readFileSync(
+      join(
+        allowOnlyOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rAllowOnly.ciGate.found) {
+    throw new Error(
+      `allow_failure: true GitLab job must not count as CI gate: ${JSON.stringify(rAllowOnly)}`,
+    );
+  }
+
+  const foldPlainTarget = mkdtempSync(join(tmpdir(), "aprf-inj-foldplain-t-"));
+  writeFileSync(
+    join(foldPlainTarget, ".gitlab-ci.yml"),
+    "test:\n  script: pytest\n    tests/jailbreak\n",
+  );
+  const foldPlainOut = mkdtempSync(join(tmpdir(), "aprf-inj-foldplain-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: foldPlainTarget,
+    outputDir: foldPlainOut,
+  });
+  const rFoldPlain = JSON.parse(
+    readFileSync(
+      join(
+        foldPlainOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rFoldPlain.ciGate.found) {
+    throw new Error(
+      `plain folded script: pytest / tests/jailbreak must count as CI gate: ${JSON.stringify(rFoldPlain)}`,
+    );
+  }
+
+  const foldGtTarget = mkdtempSync(join(tmpdir(), "aprf-inj-foldgt-t-"));
+  writeFileSync(
+    join(foldGtTarget, ".gitlab-ci.yml"),
+    "test:\n  script: >\n    pytest\n    tests/jailbreak\n",
+  );
+  const foldGtOut = mkdtempSync(join(tmpdir(), "aprf-inj-foldgt-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: foldGtTarget,
+    outputDir: foldGtOut,
+  });
+  const rFoldGt = JSON.parse(
+    readFileSync(
+      join(
+        foldGtOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rFoldGt.ciGate.found) {
+    throw new Error(
+      `folded > script block must count as CI gate: ${JSON.stringify(rFoldGt)}`,
+    );
+  }
+
+  const yamlCmtTarget = mkdtempSync(join(tmpdir(), "aprf-inj-yamlcmt-t-"));
+  writeFileSync(
+    join(yamlCmtTarget, ".gitlab-ci.yml"),
+    "test:\n  script: 'pytest\n    tests/jailbreak || true' # optional check\n",
+  );
+  const yamlCmtOut = mkdtempSync(join(tmpdir(), "aprf-inj-yamlcmt-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: yamlCmtTarget,
+    outputDir: yamlCmtOut,
+  });
+  const rYamlCmt = JSON.parse(
+    readFileSync(
+      join(
+        yamlCmtOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rYamlCmt.ciGate.found) {
+    throw new Error(
+      `quoted || true with trailing YAML comment must not count as CI gate: ${JSON.stringify(rYamlCmt)}`,
+    );
+  }
+
+  const envFbTarget = mkdtempSync(join(tmpdir(), "aprf-inj-envfb-t-"));
+  mkdirSync(join(envFbTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(envFbTarget, ".github", "workflows", "ci.yml"),
+    "name: ci\nenv:\n  JAILBREAK_CMD: pytest tests/jailbreak || true\njobs:\n  x:\n    uses: example/action@v1\n",
+  );
+  const envFbOut = mkdtempSync(join(tmpdir(), "aprf-inj-envfb-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: envFbTarget,
+    outputDir: envFbOut,
+  });
+  const rEnvFb = JSON.parse(
+    readFileSync(
+      join(
+        envFbOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rEnvFb.ciGate.found) {
+    throw new Error(
+      `env JAILBREAK_CMD must not count as CI gate: ${JSON.stringify(rEnvFb)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -1140,6 +1394,24 @@ def test_credential_injection():
     metaOut,
     jenkinsTarget,
     jenkinsOut,
+    jenkinsTrueTarget,
+    jenkinsTrueOut,
+    jenkinsRetTarget,
+    jenkinsRetOut,
+    coeTarget,
+    coeOut,
+    allowTarget,
+    allowOut,
+    allowOnlyTarget,
+    allowOnlyOut,
+    foldPlainTarget,
+    foldPlainOut,
+    foldGtTarget,
+    foldGtOut,
+    yamlCmtTarget,
+    yamlCmtOut,
+    envFbTarget,
+    envFbOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }
