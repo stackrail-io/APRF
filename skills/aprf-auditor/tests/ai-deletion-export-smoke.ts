@@ -374,6 +374,166 @@ Sample tenant purge records completion time.
     );
   }
 
+  const tChatHistory = mkdtempSync(join(tmpdir(), "aprf-prim2del-hist-"));
+  mkdirSync(join(tChatHistory, "src"), { recursive: true });
+  writeFileSync(
+    join(tChatHistory, "src", "app.py"),
+    "chat_history = []\n",
+    "utf8",
+  );
+  const outChatHistory = mkdtempSync(join(tmpdir(), "aprf-prim2del-hist-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tChatHistory,
+    outputDir: outChatHistory,
+  });
+  const rChatHistory = readReport(outChatHistory);
+  if (rChatHistory.summary.statusHint === "partial") {
+    throw new Error(
+      `chat_history must not PARTIAL PRI-M2: ${JSON.stringify(rChatHistory)}`,
+    );
+  }
+
+  const tDumps = mkdtempSync(join(tmpdir(), "aprf-prim2del-dumps-"));
+  mkdirSync(join(tDumps, "src"), { recursive: true });
+  writeFileSync(
+    join(tDumps, "src", "app.py"),
+    "chat_history = []\npayload = json.dumps(chat_history)\n",
+    "utf8",
+  );
+  const outDumps = mkdtempSync(join(tmpdir(), "aprf-prim2del-dumps-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tDumps,
+    outputDir: outDumps,
+  });
+  const rDumps = readReport(outDumps);
+  if (rDumps.summary.statusHint === "partial") {
+    throw new Error(
+      `json.dumps of chat_history must not PARTIAL PRI-M2: ${JSON.stringify(rDumps)}`,
+    );
+  }
+
+  const tFileHist = mkdtempSync(join(tmpdir(), "aprf-prim2del-filehist-"));
+  mkdirSync(join(tFileHist, "src"), { recursive: true });
+  writeFileSync(
+    join(tFileHist, "src", "memory.py"),
+    'chat_history = json.loads(Path("history.json").read_text())\nPath("history.json").write_text(json.dumps(chat_history))\n',
+    "utf8",
+  );
+  const outFileHist = mkdtempSync(join(tmpdir(), "aprf-prim2del-filehist-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tFileHist,
+    outputDir: outFileHist,
+  });
+  const rFileHist = readReport(outFileHist);
+  if (rFileHist.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `file-backed json.loads chat_history must stay in PRI-M2 scope: ${JSON.stringify(rFileHist)}`,
+    );
+  }
+
+  const tReadBytes = mkdtempSync(join(tmpdir(), "aprf-prim2del-readbytes-"));
+  mkdirSync(join(tReadBytes, "src"), { recursive: true });
+  writeFileSync(
+    join(tReadBytes, "src", "app.py"),
+    'chat_history = json.loads(Path("history.json").read_bytes())\n',
+    "utf8",
+  );
+  const outReadBytes = mkdtempSync(join(tmpdir(), "aprf-prim2del-readbytes-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tReadBytes,
+    outputDir: outReadBytes,
+  });
+  const rReadBytes = readReport(outReadBytes);
+  if (rReadBytes.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `json.loads of read_bytes() chat_history must stay in PRI-M2 scope: ${JSON.stringify(rReadBytes)}`,
+    );
+  }
+
+  const tPathOnly = mkdtempSync(join(tmpdir(), "aprf-prim2del-pathonly-"));
+  mkdirSync(join(tPathOnly, "src"), { recursive: true });
+  writeFileSync(
+    join(tPathOnly, "src", "app.py"),
+    'chat_history = json.loads(request.body)\nconfig_path = Path("config.json")\n',
+    "utf8",
+  );
+  const outPathOnly = mkdtempSync(join(tmpdir(), "aprf-prim2del-pathonly-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tPathOnly,
+    outputDir: outPathOnly,
+  });
+  const rPathOnly = readReport(outPathOnly);
+  if (rPathOnly.summary.statusHint === "partial") {
+    throw new Error(
+      `json.loads of request.body plus Path() must not PARTIAL PRI-M2: ${JSON.stringify(rPathOnly)}`,
+    );
+  }
+
+  const tHistStore = mkdtempSync(join(tmpdir(), "aprf-prim2del-histstore-"));
+  mkdirSync(join(tHistStore, "src"), { recursive: true });
+  writeFileSync(
+    join(tHistStore, "src", "memory.py"),
+    "chat_history = db.load_history(user_id)\ndb.save_history(user_id, chat_history)\n",
+    "utf8",
+  );
+  const outHistStore = mkdtempSync(join(tmpdir(), "aprf-prim2del-histstore-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tHistStore,
+    outputDir: outHistStore,
+  });
+  const rHistStore = readReport(outHistStore);
+  if (rHistStore.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `stored chat_history must stay in PRI-M2 scope: ${JSON.stringify(rHistStore)}`,
+    );
+  }
+
+  const tHistPhrase = mkdtempSync(join(tmpdir(), "aprf-prim2del-histphrase-"));
+  mkdirSync(join(tHistPhrase, "src"), { recursive: true });
+  writeFileSync(
+    join(tHistPhrase, "src", "memory.py"),
+    "chat history is stored in the database\n",
+    "utf8",
+  );
+  const outHistPhrase = mkdtempSync(join(tmpdir(), "aprf-prim2del-histphrase-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tHistPhrase,
+    outputDir: outHistPhrase,
+  });
+  const rHistPhrase = readReport(outHistPhrase);
+  if (rHistPhrase.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `spaced chat history with storage must stay in PRI-M2 scope: ${JSON.stringify(rHistPhrase)}`,
+    );
+  }
+
+  const tHistJson = mkdtempSync(join(tmpdir(), "aprf-prim2del-histjson-"));
+  mkdirSync(join(tHistJson, "src"), { recursive: true });
+  writeFileSync(
+    join(tHistJson, "src", "memory.py"),
+    'import json\nwith open("history.json") as f:\n    chat_history = json.load(f)\nwith open("history.json", "w") as f:\n    json.dump(chat_history, f)\n',
+    "utf8",
+  );
+  const outHistJson = mkdtempSync(join(tmpdir(), "aprf-prim2del-histjson-o-"));
+  await aiDeletionExportCollector.collect({
+    ...baseCtx,
+    targetPath: tHistJson,
+    outputDir: outHistJson,
+  });
+  const rHistJson = readReport(outHistJson);
+  if (rHistJson.summary.statusHint === "not_applicable") {
+    throw new Error(
+      `json.load/dump chat_history must stay in PRI-M2 scope: ${JSON.stringify(rHistJson)}`,
+    );
+  }
+
   console.log("ai-deletion-export smoke OK");
 }
 

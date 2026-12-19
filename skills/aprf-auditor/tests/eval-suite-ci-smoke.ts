@@ -281,6 +281,151 @@ async function main() {
       );
     }
 
+    const tClient = join(root, "t-client");
+    mkdirSync(join(tClient, "litellm", "evals"), { recursive: true });
+    writeFileSync(
+      join(tClient, "litellm", "evals", "eval.py"),
+      "class OpenAIEvalsClient:\n    def run(self):\n        return []\n",
+    );
+    const rClient = await run(tClient, join(root, "o-client"));
+    if (rClient.signals.suites.found || rClient.summary.evalSignalsPresent) {
+      throw new Error(
+        `litellm/evals OpenAI Evals client must not count as a suite: ${JSON.stringify(rClient)}`,
+      );
+    }
+
+    const tHarness = join(root, "t-harness");
+    mkdirSync(join(tHarness, "litellm", "evals"), { recursive: true });
+    mkdirSync(join(tHarness, "harness", "evaluation"), { recursive: true });
+    writeFileSync(
+      join(tHarness, "litellm", "evals", "eval.py"),
+      "class OpenAIEvalsClient:\n    pass\n",
+    );
+    writeFileSync(
+      join(tHarness, "harness", "evaluation", "suite.yaml"),
+      "eval_suite:\n  name: quality\n",
+    );
+    const rHarness = await run(tHarness, join(root, "o-harness"));
+    if (!rHarness.signals.suites.found) {
+      throw new Error(
+        `harness/evaluation must count as a suite: ${JSON.stringify(rHarness.signals)}`,
+      );
+    }
+    if (
+      rHarness.signals.suites.refs.some((ref) => ref.includes("litellm/evals"))
+    ) {
+      throw new Error(
+        `suite refs must not include litellm/evals: ${JSON.stringify(rHarness.signals.suites.refs)}`,
+      );
+    }
+
+    const tNested = join(root, "t-nested");
+    mkdirSync(join(tNested, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tNested, "services", "chat", "evals", "promptfooconfig.yaml"),
+      "prompts:\n  - file://prompt.txt\nproviders:\n  - openai:gpt-4o-mini\n",
+    );
+    const rNested = await run(tNested, join(root, "o-nested"));
+    if (!rNested.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/promptfooconfig.yaml must count as a suite: ${JSON.stringify(rNested.signals)}`,
+      );
+    }
+
+    const tCases = join(root, "t-cases");
+    mkdirSync(join(tCases, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tCases, "services", "chat", "evals", "cases.yaml"),
+      "cases:\n  - input: hello\n    expected: hi\n",
+    );
+    const rCases = await run(tCases, join(root, "o-cases"));
+    if (!rCases.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/cases.yaml must count as a suite: ${JSON.stringify(rCases.signals)}`,
+      );
+    }
+
+    const tPkgClient = join(root, "t-pkg-client");
+    mkdirSync(join(tPkgClient, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgClient, "pkg", "evals", "client.py"),
+      "class OpenAIEvalsClient:\n    def run(self):\n        return []\n",
+    );
+    const rPkgClient = await run(tPkgClient, join(root, "o-pkg-client"));
+    if (
+      rPkgClient.signals.suites.found ||
+      rPkgClient.summary.evalSignalsPresent
+    ) {
+      throw new Error(
+        `pkg/evals/client.py must not count as a suite: ${JSON.stringify(rPkgClient)}`,
+      );
+    }
+
+    const tPkgSuite = join(root, "t-pkg-suite");
+    mkdirSync(join(tPkgSuite, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgSuite, "pkg", "evals", "suite.yaml"),
+      "eval_suite:\n  name: quality\n",
+    );
+    const rPkgSuite = await run(tPkgSuite, join(root, "o-pkg-suite"));
+    if (!rPkgSuite.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/suite.yaml must count as a suite: ${JSON.stringify(rPkgSuite.signals)}`,
+      );
+    }
+
+    const tPkgSdk = join(root, "t-pkg-sdk");
+    mkdirSync(join(tPkgSdk, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgSdk, "pkg", "evals", "eval.py"),
+      "def run_eval(client):\n    return client.run()\n",
+    );
+    const rPkgSdk = await run(tPkgSdk, join(root, "o-pkg-sdk"));
+    if (rPkgSdk.signals.suites.found || rPkgSdk.summary.evalSignalsPresent) {
+      throw new Error(
+        `pkg/evals/eval.py must not count as a suite: ${JSON.stringify(rPkgSdk)}`,
+      );
+    }
+
+    const tGolden = join(root, "t-pkg-golden");
+    mkdirSync(join(tGolden, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tGolden, "pkg", "evals", "golden_set.json"),
+      '{"cases":[{"input":"hi","expected":"hello"}]}\n',
+    );
+    const rGolden = await run(tGolden, join(root, "o-pkg-golden"));
+    if (!rGolden.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/golden_set.json must count as a suite: ${JSON.stringify(rGolden.signals)}`,
+      );
+    }
+
+    const tPkgTest = join(root, "t-pkg-test");
+    mkdirSync(join(tPkgTest, "pkg", "evals"), { recursive: true });
+    writeFileSync(
+      join(tPkgTest, "pkg", "evals", "test_accuracy.py"),
+      "def test_accuracy():\n    assert True\n",
+    );
+    const rPkgTest = await run(tPkgTest, join(root, "o-pkg-test"));
+    if (!rPkgTest.signals.suites.found) {
+      throw new Error(
+        `pkg/evals/test_accuracy.py must count as a suite: ${JSON.stringify(rPkgTest.signals)}`,
+      );
+    }
+
+    const tAccuracy = join(root, "t-accuracy");
+    mkdirSync(join(tAccuracy, "services", "chat", "evals"), { recursive: true });
+    writeFileSync(
+      join(tAccuracy, "services", "chat", "evals", "accuracy.py"),
+      "def test_accuracy():\n    assert True\n",
+    );
+    const rAccuracy = await run(tAccuracy, join(root, "o-accuracy"));
+    if (!rAccuracy.signals.suites.found) {
+      throw new Error(
+        `services/chat/evals/accuracy.py must count as a suite: ${JSON.stringify(rAccuracy.signals)}`,
+      );
+    }
+
     console.log("eval-suite-ci smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

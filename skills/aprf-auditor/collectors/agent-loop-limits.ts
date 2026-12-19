@@ -17,6 +17,8 @@ import type {
 import {
   ensureDir,
   isSkippedControlEvidenceRelPath,
+  isGithubWorkflowsRelPath,
+  isPluginSkillTreeRelPath,
   isSkippedScanRelPath,
   listImportFiles,
   readText,
@@ -85,9 +87,14 @@ const SPAWN_CAPABILITY_RE =
 const DOC_ONLY_EXT_RE = /\.(md|rst|txt)$/i;
 const EXAMPLES_DIR_RE = /(^|[/\\])(examples|example)([/\\]|$)/i;
 
-/** Scope/capability scans skip examples but still see docs/.github/actions. */
+/** Scope/capability scans skip examples, workflows, and plugin skills; still see docs/.github/actions. */
 function skipExamplesAndScanNoise(relPath: string): boolean {
-  return isSkippedScanRelPath(relPath) || EXAMPLES_DIR_RE.test(relPath);
+  return (
+    isSkippedScanRelPath(relPath) ||
+    EXAMPLES_DIR_RE.test(relPath) ||
+    isGithubWorkflowsRelPath(relPath) ||
+    isPluginSkillTreeRelPath(relPath)
+  );
 }
 
 const ENFORCE_TEST_RE =
@@ -248,10 +255,20 @@ function detectScopeSignals(
   for (const f of files) {
     const r = rel(targetPath, f);
     if (skipExamplesAndScanNoise(r)) continue;
-    if (AGENT_PATH_RE.test(r)) {
+    const text = readText(f, 20_000) || "";
+    const mcpMarker =
+      /\b(MCPServer|StdioServerParameters|model[_-]?context[_-]?protocol|@modelcontextprotocol)\b/i.test(
+        r + "\n" + text,
+      );
+    const customLoop = /\btool_calls\b/.test(text);
+    const protocolOnly =
+      mcpMarker &&
+      !STRONG_AGENT_RE.test(text) &&
+      !STRONG_AGENT_RE.test(r) &&
+      !customLoop;
+    if (AGENT_PATH_RE.test(r) && !protocolOnly) {
       agentRefs.push(r);
     }
-    const text = readText(f, 20_000) || "";
     if (STRONG_AGENT_RE.test(text) || STRONG_AGENT_RE.test(r)) {
       agentRefs.push(r);
     }
