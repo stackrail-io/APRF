@@ -324,9 +324,11 @@ function jobAllowsFailure(
     }
   }
   for (let j = jobStart; j < lines.length; j += 1) {
-    const lead = /^\s*/.exec(lines[j]!)![0].length;
+    const line = lines[j]!;
+    if (line.trim() === "" || /^\s*#/.test(line)) continue;
+    const lead = /^\s*/.exec(line)![0].length;
     if (j > jobStart && lead <= jobIndent) break;
-    if (/allow_failure\s*:\s*true\b/i.test(lines[j]!)) return true;
+    if (/^\s*(-\s+)?allow_failure\s*:\s*true\b/i.test(line)) return true;
   }
   return false;
 }
@@ -353,9 +355,11 @@ function stepContinueOnError(
     }
   }
   for (let j = start; j < lines.length; j += 1) {
-    const lead = /^\s*/.exec(lines[j]!)![0].length;
+    const line = lines[j]!;
+    if (line.trim() === "" || /^\s*#/.test(line)) continue;
+    const lead = /^\s*/.exec(line)![0].length;
     if (j > start && lead <= dashIndent) break;
-    if (/continue-on-error\s*:\s*true\b/i.test(lines[j]!)) return true;
+    if (/^\s*(-\s+)?continue-on-error\s*:\s*true\b/i.test(line)) return true;
   }
   return false;
 }
@@ -379,18 +383,68 @@ function readBlockScalar(
 ): { value: string; next: number } {
   const block: string[] = [];
   let i = start;
+  let paragraph = false;
   while (i < lines.length) {
     const next = lines[i]!;
-    if (next.trim() === "" || /^\s*#/.test(next)) {
+    if (/^\s*#/.test(next)) {
+      i += 1;
+      continue;
+    }
+    if (next.trim() === "") {
+      if (fold && block.length) paragraph = true;
+      else if (!fold) block.push("");
       i += 1;
       continue;
     }
     const lead = /^\s*/.exec(next)![0].length;
     if (lead <= indent) break;
-    block.push(next.trim());
+    const token = next.trim();
+    if (fold) {
+      if (!block.length) block.push(token);
+      else if (paragraph) block.push(token);
+      else block[block.length - 1] += " " + token;
+      paragraph = false;
+    } else {
+      block.push(token);
+    }
     i += 1;
   }
-  return { value: block.join(fold ? " " : "\n"), next: i };
+  return { value: block.join("\n"), next: i };
+}
+
+function parseGroovyString(
+  text: string,
+  j: number,
+): { inner: string; end: number } | null {
+  if (text.startsWith("'''", j) || text.startsWith('"""', j)) {
+    const d = text.slice(j, j + 3);
+    const end = text.indexOf(d, j + 3);
+    if (end < 0) return { inner: text.slice(j + 3), end: text.length };
+    return { inner: text.slice(j + 3, end), end: end + 3 };
+  }
+  if (text[j] !== "'" && text[j] !== '"') return null;
+  const q = text[j]!;
+  let inner = "";
+  let k = j + 1;
+  let esc = false;
+  while (k < text.length) {
+    const c = text[k]!;
+    if (esc) {
+      inner += c;
+      esc = false;
+      k += 1;
+      continue;
+    }
+    if (c === "\\" && q === '"') {
+      esc = true;
+      k += 1;
+      continue;
+    }
+    if (c === q) return { inner, end: k + 1 };
+    inner += c;
+    k += 1;
+  }
+  return { inner, end: text.length };
 }
 
 function extractJenkinsShPayloads(
@@ -408,47 +462,22 @@ function extractJenkinsShPayloads(
     ) {
       let j = i + 2;
       while (j < text.length && /\s/.test(text[j]!)) j += 1;
-      if (text[j] === "'" || text[j] === '"') {
-        const q = text[j]!;
-        let inner = "";
-        let k = j + 1;
-        let esc = false;
-        while (k < text.length) {
-          const c = text[k]!;
-          if (esc) {
-            inner += c;
-            esc = false;
-            k += 1;
-            continue;
-          }
-          if (c === "\\" && q === '"') {
-            esc = true;
-            k += 1;
-            continue;
-          }
-          if (c === q) break;
-          inner += c;
-          k += 1;
-        }
-        out.push({ cmd: inner, ignored: false });
-        i = k + 1;
+      const quoted = parseGroovyString(text, j);
+      if (quoted) {
+        out.push({ cmd: quoted.inner, ignored: false });
+        i = quoted.end;
         continue;
       }
       if (text[j] === "(") {
         let depth = 1;
         let k = j + 1;
         while (k < text.length && depth > 0) {
-          const c = text[k]!;
-          if (c === "'" || c === '"') {
-            const q = c;
-            k += 1;
-            while (k < text.length && text[k] !== q) {
-              if (text[k] === "\\" && q === '"') k += 1;
-              k += 1;
-            }
-            k += 1;
+          const str = parseGroovyString(text, k);
+          if (str) {
+            k = str.end;
             continue;
           }
+          const c = text[k]!;
           if (c === "(") depth += 1;
           else if (c === ")") depth -= 1;
           if (depth > 0) k += 1;
@@ -457,8 +486,17 @@ function extractJenkinsShPayloads(
         const ignored =
           /returnStatus\s*:\s*true/i.test(inside) &&
           !/!=\s*0|==\s*0/.test(inside);
-        const sm = /script\s*:\s*(['"])([\s\S]*?)\1/i.exec(inside);
-        if (sm) out.push({ cmd: sm[2], ignored });
+        const named = /script\s*:\s*/i.exec(inside);
+        if (named) {
+          const at = named.index + named[0].length;
+          const payload = parseGroovyString(inside, at);
+          if (payload) out.push({ cmd: payload.inner, ignored });
+        } else {
+          let s = 0;
+          while (s < inside.length && /\s/.test(inside[s]!)) s += 1;
+          const payload = parseGroovyString(inside, s);
+          if (payload) out.push({ cmd: payload.inner, ignored });
+        }
         i = k + 1;
         continue;
       }
@@ -579,6 +617,7 @@ function hasEligibleInjectionCiCommand(path: string, text: string): boolean {
         continue;
       }
       if (envIndent >= 0) {
+        if (line.trim() === "" || /^\s*#/.test(line)) continue;
         if (lead <= envIndent) envIndent = -1;
         else continue;
       }

@@ -1327,6 +1327,175 @@ def test_credential_injection():
     );
   }
 
+  const allowBlankTarget = mkdtempSync(join(tmpdir(), "aprf-inj-allowblank-t-"));
+  writeFileSync(
+    join(allowBlankTarget, ".gitlab-ci.yml"),
+    "opt:\n  script: pytest tests/jailbreak\n\n  allow_failure: true\n",
+  );
+  const allowBlankOut = mkdtempSync(join(tmpdir(), "aprf-inj-allowblank-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: allowBlankTarget,
+    outputDir: allowBlankOut,
+  });
+  const rAllowBlank = JSON.parse(
+    readFileSync(
+      join(
+        allowBlankOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rAllowBlank.ciGate.found) {
+    throw new Error(
+      `allow_failure after a blank line must not count as CI gate: ${JSON.stringify(rAllowBlank)}`,
+    );
+  }
+
+  const allowCmtTarget = mkdtempSync(join(tmpdir(), "aprf-inj-allowcmt-t-"));
+  writeFileSync(
+    join(allowCmtTarget, ".gitlab-ci.yml"),
+    "test:\n  # allow_failure: true\n  script: pytest tests/jailbreak\n",
+  );
+  const allowCmtOut = mkdtempSync(join(tmpdir(), "aprf-inj-allowcmt-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: allowCmtTarget,
+    outputDir: allowCmtOut,
+  });
+  const rAllowCmt = JSON.parse(
+    readFileSync(
+      join(
+        allowCmtOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rAllowCmt.ciGate.found) {
+    throw new Error(
+      `commented allow_failure must not drop a blocking GitLab job: ${JSON.stringify(rAllowCmt)}`,
+    );
+  }
+
+  const foldParaTarget = mkdtempSync(join(tmpdir(), "aprf-inj-foldpara-t-"));
+  writeFileSync(
+    join(foldParaTarget, ".gitlab-ci.yml"),
+    "test:\n  script: >\n    pytest tests/jailbreak\n\n    echo done || true\n",
+  );
+  const foldParaOut = mkdtempSync(join(tmpdir(), "aprf-inj-foldpara-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: foldParaTarget,
+    outputDir: foldParaOut,
+  });
+  const rFoldPara = JSON.parse(
+    readFileSync(
+      join(
+        foldParaOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rFoldPara.ciGate.found) {
+    throw new Error(
+      `folded > paragraph break must keep blocking pytest: ${JSON.stringify(rFoldPara)}`,
+    );
+  }
+
+  const shTripleTarget = mkdtempSync(join(tmpdir(), "aprf-inj-shtriple-t-"));
+  writeFileSync(
+    join(shTripleTarget, "Jenkinsfile"),
+    'node { sh """pytest tests/jailbreak""" }\n',
+  );
+  const shTripleOut = mkdtempSync(join(tmpdir(), "aprf-inj-shtriple-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: shTripleTarget,
+    outputDir: shTripleOut,
+  });
+  const rShTriple = JSON.parse(
+    readFileSync(
+      join(
+        shTripleOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rShTriple.ciGate.found) {
+    throw new Error(
+      `Jenkinsfile triple-quoted sh must count as CI gate: ${JSON.stringify(rShTriple)}`,
+    );
+  }
+
+  const shPosTarget = mkdtempSync(join(tmpdir(), "aprf-inj-shpos-t-"));
+  writeFileSync(
+    join(shPosTarget, "Jenkinsfile"),
+    "node {\n  sh 'echo setup'\n  sh('pytest tests/jailbreak')\n}\n",
+  );
+  const shPosOut = mkdtempSync(join(tmpdir(), "aprf-inj-shpos-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: shPosTarget,
+    outputDir: shPosOut,
+  });
+  const rShPos = JSON.parse(
+    readFileSync(
+      join(
+        shPosOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rShPos.ciGate.found) {
+    throw new Error(
+      `Jenkinsfile sh('pytest tests/jailbreak') must count as CI gate: ${JSON.stringify(rShPos)}`,
+    );
+  }
+
+  const envBlankTarget = mkdtempSync(join(tmpdir(), "aprf-inj-envblank-t-"));
+  mkdirSync(join(envBlankTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(envBlankTarget, ".github", "workflows", "ci.yml"),
+    "name: ci\nenv:\n  OTHER: value\n\n  JAILBREAK_CMD: pytest tests/jailbreak || true\njobs:\n  x:\n    uses: example/action@v1\n",
+  );
+  const envBlankOut = mkdtempSync(join(tmpdir(), "aprf-inj-envblank-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: envBlankTarget,
+    outputDir: envBlankOut,
+  });
+  const rEnvBlank = JSON.parse(
+    readFileSync(
+      join(
+        envBlankOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rEnvBlank.ciGate.found) {
+    throw new Error(
+      `env value after a blank line must not count as CI gate: ${JSON.stringify(rEnvBlank)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -1412,6 +1581,18 @@ def test_credential_injection():
     yamlCmtOut,
     envFbTarget,
     envFbOut,
+    allowBlankTarget,
+    allowBlankOut,
+    allowCmtTarget,
+    allowCmtOut,
+    foldParaTarget,
+    foldParaOut,
+    shTripleTarget,
+    shTripleOut,
+    shPosTarget,
+    shPosOut,
+    envBlankTarget,
+    envBlankOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }
