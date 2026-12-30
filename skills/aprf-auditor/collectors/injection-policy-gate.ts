@@ -5,7 +5,7 @@
  * privilege-escalation corpus, and CI gate results. Code warnings alone ≠ PASS.
  */
 import { writeFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type {
   Collector,
   CollectorContext,
@@ -412,6 +412,50 @@ function readBlockScalar(
   return { value: block.join("\n"), next: i };
 }
 
+function parseGroovyConcat(
+  text: string,
+  j: number,
+): { inner: string; end: number; ineligible: boolean } | null {
+  const first = parseGroovyString(text, j);
+  if (!first) return null;
+  let inner = first.inner;
+  let pos = first.end;
+  while (true) {
+    let k = pos;
+    while (k < text.length && /\s/.test(text[k]!)) k += 1;
+    if (text[k] !== "+") return { inner, end: pos, ineligible: false };
+    k += 1;
+    while (k < text.length && /\s/.test(text[k]!)) k += 1;
+    const next = parseGroovyString(text, k);
+    if (!next) return { inner: "", end: k, ineligible: true };
+    inner += next.inner;
+    pos = next.end;
+  }
+}
+
+function findUnquotedKeyColon(inside: string, key: string): number {
+  let i = 0;
+  const kl = key.length;
+  while (i < inside.length) {
+    const str = parseGroovyString(inside, i);
+    if (str) {
+      i = str.end;
+      continue;
+    }
+    const wordStart = i === 0 || !/[A-Za-z0-9_]/.test(inside[i - 1]!);
+    if (
+      wordStart &&
+      inside.slice(i, i + kl).toLowerCase() === key.toLowerCase()
+    ) {
+      let n = i + kl;
+      while (n < inside.length && /\s/.test(inside[n]!)) n += 1;
+      if (inside[n] === ":") return n + 1;
+    }
+    i += 1;
+  }
+  return -1;
+}
+
 function parseGroovyString(
   text: string,
   j: number,
@@ -462,9 +506,12 @@ function extractJenkinsShPayloads(
     ) {
       let j = i + 2;
       while (j < text.length && /\s/.test(text[j]!)) j += 1;
-      const quoted = parseGroovyString(text, j);
+      const quoted = parseGroovyConcat(text, j);
       if (quoted) {
-        out.push({ cmd: quoted.inner, ignored: false });
+        out.push({
+          cmd: quoted.inner,
+          ignored: quoted.ineligible,
+        });
         i = quoted.end;
         continue;
       }
@@ -486,16 +533,31 @@ function extractJenkinsShPayloads(
         const ignored =
           /returnStatus\s*:\s*true/i.test(inside) &&
           !/!=\s*0|==\s*0/.test(inside);
-        const named = /script\s*:\s*/i.exec(inside);
-        if (named) {
-          const at = named.index + named[0].length;
-          const payload = parseGroovyString(inside, at);
-          if (payload) out.push({ cmd: payload.inner, ignored });
+        const namedAt = findUnquotedKeyColon(inside, "script");
+        if (namedAt >= 0) {
+          let at = namedAt;
+          while (at < inside.length && /\s/.test(inside[at]!)) at += 1;
+          const payload = parseGroovyConcat(inside, at);
+          if (payload) {
+            out.push({
+              cmd: payload.inner,
+              ignored: ignored || payload.ineligible,
+            });
+          } else {
+            out.push({ cmd: "", ignored: true });
+          }
         } else {
           let s = 0;
           while (s < inside.length && /\s/.test(inside[s]!)) s += 1;
-          const payload = parseGroovyString(inside, s);
-          if (payload) out.push({ cmd: payload.inner, ignored });
+          const payload = parseGroovyConcat(inside, s);
+          if (payload) {
+            out.push({
+              cmd: payload.inner,
+              ignored: ignored || payload.ineligible,
+            });
+          } else {
+            out.push({ cmd: "", ignored: true });
+          }
         }
         i = k + 1;
         continue;
@@ -519,23 +581,27 @@ function extractCiCommandBodies(text: string): string[] {
       continue;
     }
     const m =
-      /^(\s*)(?:-\s+)?(run|script|before_script)\s*:\s*(.*)$/i.exec(
-        line.replace(/\s+#.*$/, ""),
-      );
+      /^(\s*)(-\s+)?(run|script|before_script)\s*:\s*(.*)$/i.exec(line);
     if (!m) {
       i += 1;
       continue;
     }
     const hookIndex = i;
     const indent = m[1].length;
-    const rest = m[3].trim();
+    const keyIndent = indent + (m[2] ? m[2].length : 0);
+    let rest = (m[4] ?? "").trim();
+    if (!(rest.startsWith("'") || rest.startsWith('"'))) {
+      if (rest.startsWith("#")) rest = "";
+      else rest = rest.replace(/\s+#.*$/, "").trim();
+    }
     const optional = hookIsOptional(lines, hookIndex, indent);
-    if (/^[|>][-+]?$/.test(rest)) {
+    if (/^[|>][-+]?(?:\s+#.*)?$/.test(rest)) {
+      const fold = rest.trim().startsWith(">");
       const block = readBlockScalar(
         lines,
         i + 1,
-        indent,
-        rest.startsWith(">"),
+        keyIndent,
+        fold,
       );
       if (block.value && !optional) bodies.push(block.value);
       i = block.next;
@@ -574,7 +640,7 @@ function extractCiCommandBodies(text: string): string[] {
       }
       continue;
     }
-    const taken = takeYamlScalar(lines, i, rest, indent);
+    const taken = takeYamlScalar(lines, i, rest, keyIndent);
     if (taken.value && !optional) bodies.push(taken.value);
     i = taken.next + 1;
   }
@@ -659,10 +725,15 @@ function detectCiGate(targetPath: string, maxFiles: number) {
       }
     }
   }
-  const jenkins = join(targetPath, "Jenkinsfile");
-  if (existsSync(jenkins)) {
-    const r = rel(targetPath, jenkins);
-    const text = readText(jenkins) || "";
+  for (const f of walkFiles(targetPath, {
+    maxFiles,
+    skipIndex: true,
+  })) {
+    if (basename(f) !== "Jenkinsfile") continue;
+    const r = rel(targetPath, f);
+    if (isSkippedControlEvidenceRelPath(r)) continue;
+    if (TEST_EVIDENCE_PATH_RE.test(r)) continue;
+    const text = readText(f) || "";
     if (isInjectionCiGate(r, text)) refs.push(r);
   }
   const more = collectRefs(
