@@ -41,7 +41,10 @@ const PATH_RE =
   /(erasure|gdpr|dsar|right[\s_-]*to[\s_-]*be[\s_-]*forgotten|offboard|ai[\s_-]*deletion|purge[\s_-]*chat[\s_-]*history|chat[\s_-]*history[\s_-]*(delet(?:e|ion)|purge)|(delet(?:e|ion)|purge|export)[\s_-]*(user|account|tenant|subject|request|personal|data|memory|conversation|logs?|chat)|(user|account|tenant|personal[\s_-]*data)[\s_-]*(delet(?:e|ion)|export|purge)|(delet(?:e|ion)|purge).{0,40}(ai[\s_-]*(?:logs?|memory)|chat[\s_-]*history)|export(?!\s*(?:\*|\{|const|let|var|function|class|default|async|type|interface)).{0,40}ai[\s_-]*(?:logs?|memory))/i;
 
 const MEMORY_RE =
-  /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|chat[\s_-]*history|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
+  /\b(ai[\s_-]*memory|conversation[\s_-]*memory|durable[\s_-]*memory|retrieval[\s_-]*memory|session[\s_-]*memory)\b/i;
+const CHAT_HISTORY_RE = /\bchat[\s_-]*history\b/i;
+const MEMORY_STORE_RE =
+  /\b(db\.|database|save[_-]?history|load[_-]?history|persist(?:ed|s|ing|ence)?|retention|stored?|json\.(?:load|dump))\b/i;
 
 const STRONG_LOG_RE =
   /\b(ai[\s_-]*logs?|model[\s_-]*logs?|prompt[\s_-]*logs?|llm[\s_-]*logs?|inference[\s_-]*logs?)\b/i;
@@ -55,12 +58,39 @@ function hasStrongLog(path: string, text: string): boolean {
   return LOG_ACTIVITY_RE.test(text) || PATH_RE.test(text);
 }
 
+function hasFileBackedJsonHistory(text: string): boolean {
+  if (!CHAT_HISTORY_RE.test(text)) return false;
+  if (/\bjson\.load\b/.test(text) || /\bjson\.dump\b/.test(text)) return true;
+  const readsFile =
+    /\bjson\.loads\b/.test(text) &&
+    /\b(read_text|read_bytes|open\s*\()/i.test(text);
+  const writesFile =
+    /\bwrite_text\b/.test(text) && /\bjson\.dumps\b/.test(text);
+  return readsFile || writesFile;
+}
+
+function hasPersistentChatHistory(path: string, text: string): boolean {
+  if (!CHAT_HISTORY_RE.test(path) && !CHAT_HISTORY_RE.test(text)) return false;
+  return (
+    MEMORY_STORE_RE.test(text) ||
+    LOG_ACTIVITY_RE.test(text) ||
+    hasFileBackedJsonHistory(text)
+  );
+}
+
+function hasMemorySignal(path: string, text: string): boolean {
+  return (
+    MEMORY_RE.test(path) ||
+    MEMORY_RE.test(text) ||
+    hasPersistentChatHistory(path, text)
+  );
+}
+
 function hasAiDeletionContext(path: string, text: string): boolean {
   return (
     PATH_RE.test(path) ||
     PATH_RE.test(text) ||
-    MEMORY_RE.test(path) ||
-    MEMORY_RE.test(text) ||
+    hasMemorySignal(path, text) ||
     hasStrongLog(path, text)
   );
 }
@@ -146,8 +176,7 @@ function detectDeletionSignals(targetPath: string, maxFiles: number): boolean {
       maxFiles,
       (path, text) =>
         PATH_RE.test(path) ||
-        MEMORY_RE.test(path) ||
-        MEMORY_RE.test(text) ||
+        hasMemorySignal(path, text) ||
         /\b(delete[\s_-]*user|export[\s_-]*data|gdpr)\b/i.test(text),
       5,
       isSkippedScanRelPath,
@@ -388,7 +417,7 @@ export const aiDeletionExportCollector: Collector = {
       ctx.targetPath,
       maxFiles,
       (path, text) =>
-        (MEMORY_RE.test(path) || MEMORY_RE.test(text)) && inCtx(path, text),
+        hasMemorySignal(path, text) && inCtx(path, text),
       12,
       isSkippedScanRelPath,
     );
@@ -396,7 +425,7 @@ export const aiDeletionExportCollector: Collector = {
       ctx.targetPath,
       maxFiles,
       (path, text) =>
-        (MEMORY_RE.test(path) || MEMORY_RE.test(text)) && inCtx(path, text),
+        hasMemorySignal(path, text) && inCtx(path, text),
       12,
     );
     const logRefs = collectRefs(

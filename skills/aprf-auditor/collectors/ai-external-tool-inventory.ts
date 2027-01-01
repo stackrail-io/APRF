@@ -38,8 +38,9 @@ const RELATED = ["SCI-M2"] as const;
 const DETECTOR_ID = "repo-ai-external-tool-inventory";
 const IMPORT_MAX_AGE_DAYS = 90;
 
-const MCP_RE =
-  /\b(mcp[_-]?(server|config|json)|model[_-]?context[_-]?protocol|mcpServers|StdioServerParameters)\b/i;
+const MCP_INVENTORY_PATH_RE =
+  /(^|[/\\])(\.mcp\.json|mcp\.json|claude_desktop_config\.json)$/i;
+const MCP_INVENTORY_TEXT_RE = /\bmcpServers\b/;
 const PLUGIN_RE =
   /\b(agent[_-]?plugin|tool[_-]?(plugin|extension)|langchain[_-]?tool|crewai[_-]?tool)\b/i;
 const TOOL_REG_RE =
@@ -288,7 +289,7 @@ export const aiExternalToolInventoryCollector: Collector = {
     const mcpRefs = collectRefs(
       ctx.targetPath,
       maxFiles,
-      (p, t) => MCP_RE.test(p) || MCP_RE.test(t),
+      (p, t) => MCP_INVENTORY_PATH_RE.test(p) || MCP_INVENTORY_TEXT_RE.test(t),
       10,
     );
     const pluginRefs = collectRefs(

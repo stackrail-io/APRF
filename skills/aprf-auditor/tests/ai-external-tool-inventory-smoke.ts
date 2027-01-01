@@ -181,6 +181,19 @@ async function main() {
       );
     }
 
+    const tImpl = join(root, "t-impl");
+    mkdirSync(join(tImpl, "src"), { recursive: true });
+    writeFileSync(
+      join(tImpl, "src", "mcp_server.py"),
+      "from mcp.server import Server\nclass MCPServer(Server):\n    pass\n",
+    );
+    const rImpl = await run(tImpl, join(root, "o-impl"));
+    if (rImpl.signals.mcp.found || rImpl.summary.statusHint === "partial") {
+      throw new Error(
+        `MCP server implementations must not count as an inventory: ${JSON.stringify(rImpl)}`,
+      );
+    }
+
     console.log("aprf-auditor ai-external-tool-inventory smoke OK");
   } finally {
     rmSync(root, { recursive: true, force: true });

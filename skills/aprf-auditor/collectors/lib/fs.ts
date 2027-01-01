@@ -188,6 +188,9 @@ const SITE_BLOG_RE = /(^|[/\\])site[/\\]blog([/\\]|$)/i;
 const CONTROL_EVIDENCE_BASENAME_RE =
   /(^|[/\\])(README|AGENTS|CODE_OF_CONDUCT|CONTRIBUTING|CHANGELOG|SECURITY)(\.(md|markdown|rst|txt|adoc))?$/i;
 const SKILL_MD_RE = /(^|[/\\])SKILL\.md$/i;
+/** Cursor / product plugin skill trees (plugins/<name>/skills/.../references). */
+const PLUGIN_SKILL_TREE_RE =
+  /(^|[/\\])plugins[/\\][^/\\]+[/\\]skills([/\\]|$)/i;
 const TEMPLATE_DIR_RE = /(^|[/\\])templates([/\\]|$)/i;
 const GITHUB_WORKFLOWS_RE = /(^|[/\\])\.github[/\\]workflows([/\\]|$)/i;
 const GITHUB_DIR_RE = /(^|[/\\])\.github([/\\]|$)/i;
@@ -199,7 +202,8 @@ export type ControlEvidenceSkipOpts = {
 
 /**
  * Paths that must not count as *control* evidence (docs, examples, site/blog,
- * nested README/AGENTS/CHANGELOG documentation filenames, plugin SKILL.md, `.github`). Still walked
+ * nested README/AGENTS/CHANGELOG documentation filenames, plugin SKILL.md and
+ * plugin skill trees, `.github`). Still walked
  * for secrets — do not add these to SKIP_DIRS. Nested template READMEs
  * still count (platform scaffolding). CI collectors should pass
  * `{ allowGithubWorkflows: true }` or use
@@ -212,7 +216,7 @@ export function isSkippedControlEvidenceRelPath(
   if (isSkippedScanRelPath(relPath)) return true;
   const n = relPath.replace(/\\/g, "/");
   if (CONTROL_EVIDENCE_DIR_RE.test(n) || SITE_BLOG_RE.test(n)) return true;
-  if (SKILL_MD_RE.test(n)) return true;
+  if (SKILL_MD_RE.test(n) || PLUGIN_SKILL_TREE_RE.test(n)) return true;
   if (CONTROL_EVIDENCE_BASENAME_RE.test(n) && !TEMPLATE_DIR_RE.test(n)) {
     return true;
   }
@@ -232,6 +236,14 @@ export function isSkippedControlEvidenceRelPathAllowingGithubWorkflows(
   return isSkippedControlEvidenceRelPath(relPath, {
     allowGithubWorkflows: true,
   });
+}
+
+export function isPluginSkillTreeRelPath(relPath: string): boolean {
+  return PLUGIN_SKILL_TREE_RE.test(relPath.replace(/\\/g, "/"));
+}
+
+export function isGithubWorkflowsRelPath(relPath: string): boolean {
+  return GITHUB_WORKFLOWS_RE.test(relPath.replace(/\\/g, "/"));
 }
 
 /** Absolute dirs pruned for the current collect run (e.g. --out under --target). */
@@ -491,33 +503,36 @@ export function rel(root: string, file: string): string {
 }
 
 const CONTENT_CACHE_MAX_ENTRIES = 512;
-const CONTENT_CACHE_MAX_BYTES = 64_000;
+const CONTENT_CACHE_MAX_BYTES = 100_000;
 
 export function readText(file: string, maxBytes = 256_000): string | null {
-  const cacheKey = `${file}\0${maxBytes}`;
-  if (sharedIndex?.content.has(cacheKey)) {
-    return sharedIndex.content.get(cacheKey) ?? null;
+  const cached = sharedIndex?.content.get(file);
+  if (cached !== undefined) {
+    if (cached === null) return null;
+    const complete = cached.length < CONTENT_CACHE_MAX_BYTES;
+    if (complete || cached.length >= maxBytes) {
+      return cached.length > maxBytes ? cached.slice(0, maxBytes) : cached;
+    }
   }
+  const readCap = Math.max(maxBytes, CONTENT_CACHE_MAX_BYTES);
   let result: string | null = null;
   try {
     const st = statSync(file);
-    if (st.size > maxBytes) {
-      result = readFileSync(file, { encoding: "utf8" }).slice(0, maxBytes);
+    if (st.size > readCap) {
+      result = readFileSync(file, { encoding: "utf8" }).slice(0, readCap);
     } else {
       result = readFileSync(file, "utf8");
     }
   } catch {
     result = null;
   }
-  if (
-    sharedIndex &&
-    result !== null &&
-    result.length <= CONTENT_CACHE_MAX_BYTES &&
-    sharedIndex.content.size < CONTENT_CACHE_MAX_ENTRIES
-  ) {
-    sharedIndex.content.set(cacheKey, result);
+  if (sharedIndex && sharedIndex.content.size < CONTENT_CACHE_MAX_ENTRIES) {
+    const stored =
+      result === null ? null : result.slice(0, CONTENT_CACHE_MAX_BYTES);
+    sharedIndex.content.set(file, stored);
   }
-  return result;
+  if (result === null) return null;
+  return result.length > maxBytes ? result.slice(0, maxBytes) : result;
 }
 
 export function mtimeIso(file: string): string | undefined {

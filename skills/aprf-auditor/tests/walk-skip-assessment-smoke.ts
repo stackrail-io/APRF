@@ -234,6 +234,20 @@ function main() {
   if (!isSkippedControlEvidenceRelPath("plugins/aprf/SKILL.md")) {
     throw new Error("plugin SKILL.md must be skipped as control evidence");
   }
+  if (
+    !isSkippedControlEvidenceRelPath(
+      "plugins/promptfoo/skills/eval/references/guide.md",
+    )
+  ) {
+    throw new Error("plugin skill references must be skipped as control evidence");
+  }
+  if (
+    !isSkippedControlEvidenceRelPath(
+      "plugins/promptfoo/skills/eval/agents/loop.yaml",
+    )
+  ) {
+    throw new Error("plugin skill agent YAML must be skipped as control evidence");
+  }
   if (!isSkippedControlEvidenceRelPath("packages/foo/README.md")) {
     throw new Error("nested README must not count as control evidence");
   }

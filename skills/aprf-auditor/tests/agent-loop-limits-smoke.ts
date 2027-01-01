@@ -583,6 +583,86 @@ def test_abort_on_spawn_depth():
     );
   }
 
+  {
+    const target = tmp("aprf-agn2-wf-t-");
+    mkdirSync(join(target, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(target, ".github", "workflows", "channel-gateway.yml"),
+      "name: channel-gateway\non: push\njobs:\n  agent:\n    steps:\n      - run: echo create_react_agent max_iterations\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-wf-o-"));
+    assert(
+      r.summary.inScope !== true,
+      `.github/workflows must not put AGN-M2 in scope: ${JSON.stringify(r.summary)} refs=${JSON.stringify(r)}`,
+    );
+  }
+
+  {
+    const target = tmp("aprf-agn2-skill-t-");
+    mkdirSync(join(target, "plugins", "promptfoo", "skills", "eval", "agents"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(
+        target,
+        "plugins",
+        "promptfoo",
+        "skills",
+        "eval",
+        "agents",
+        "loop.yaml",
+      ),
+      "create_react_agent: true\nmax_iterations: 8\nspawn_subagent: true\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-skill-o-"));
+    assert(
+      r.summary.inScope !== true,
+      `plugin skill trees must not put AGN-M2 in scope: ${JSON.stringify(r.summary)} refs=${JSON.stringify(r)}`,
+    );
+  }
+
+  {
+    const target = tmp("aprf-agn2-custom-t-");
+    mkdirSync(join(target, "agents"), { recursive: true });
+    writeFileSync(
+      join(target, "agents", "worker.py"),
+      "def run(reply):\n    for call in reply.tool_calls:\n        execute(call)\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-custom-o-"));
+    assert(
+      r.summary.inScope === true,
+      `custom agents/worker.py must put AGN-M2 in scope: ${JSON.stringify(r.summary)}`,
+    );
+  }
+
+  {
+    const target = tmp("aprf-agn2-mcp-t-");
+    mkdirSync(join(target, "src"), { recursive: true });
+    writeFileSync(
+      join(target, "src", "mcp_server.py"),
+      "class MCPServer:\n    def handle(self):\n        return {'tools': []}\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-mcp-o-"));
+    assert(
+      r.summary.inScope !== true,
+      `MCP protocol servers must not put AGN-M2 in scope: ${JSON.stringify(r.summary)} refs=${JSON.stringify(r)}`,
+    );
+  }
+
+  {
+    const target = tmp("aprf-agn2-mcp-loop-t-");
+    mkdirSync(join(target, "agents"), { recursive: true });
+    writeFileSync(
+      join(target, "agents", "worker.py"),
+      "class MCPServer:\n    pass\n\ndef run(reply):\n    for call in reply.tool_calls:\n        execute(call)\n",
+    );
+    const r = await collect(baseCtx, target, tmp("aprf-agn2-mcp-loop-o-"));
+    assert(
+      r.summary.inScope === true,
+      `custom agent with MCP marker and tool_calls must stay in AGN-M2 scope: ${JSON.stringify(r.summary)}`,
+    );
+  }
+
   console.log("agent-loop-limits smoke OK");
 }
 
