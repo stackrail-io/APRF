@@ -208,6 +208,10 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
       i += 1;
       continue;
     }
+    if (c === "\\") {
+      i += 2;
+      continue;
+    }
     if (c === "'" || c === '"' || c === "`") {
       quote = c;
       i += 1;
@@ -226,6 +230,45 @@ function commandSuppressedByPipeTrue(cmd: string): boolean {
     i += 1;
   }
   return false;
+}
+
+function splitLogicalShellCommands(cmd: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let i = 0;
+  let quote: "'" | '"' | "`" | null = null;
+  while (i < cmd.length) {
+    const c = cmd[i]!;
+    if (quote) {
+      if (c === "\\" && quote !== "'") {
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (c === "\\") {
+      i += 2;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") {
+      quote = c;
+      i += 1;
+      continue;
+    }
+    if (c === ";" || c === "\n") {
+      const part = cmd.slice(start, i).trim();
+      if (part) parts.push(part);
+      i += 1;
+      start = i;
+      continue;
+    }
+    i += 1;
+  }
+  const last = cmd.slice(start).trim();
+  if (last) parts.push(last);
+  return parts.length ? parts : [cmd];
 }
 
 function yamlQuotedScalarEnd(raw: string): number {
@@ -562,6 +605,22 @@ function extractJenkinsShPayloads(
         i = k + 1;
         continue;
       }
+      if (/^script\s*:/i.test(text.slice(j))) {
+        const namedAt = findUnquotedKeyColon(text.slice(j), "script");
+        if (namedAt >= 0) {
+          let at = j + namedAt;
+          while (at < text.length && /\s/.test(text[at]!)) at += 1;
+          const payload = parseGroovyConcat(text, at);
+          if (payload) {
+            out.push({
+              cmd: payload.inner,
+              ignored: payload.ineligible,
+            });
+            i = payload.end;
+            continue;
+          }
+        }
+      }
     }
     i += 1;
   }
@@ -648,11 +707,13 @@ function extractCiCommandBodies(text: string): string[] {
 }
 
 function commandIsEligibleInjectionGate(cmd: string): boolean {
-  if (commandSuppressedByPipeTrue(cmd)) return false;
-  const inj =
-    INJECTION_RE.test(cmd) || /injection[_-]?corpus/i.test(cmd);
-  if (!inj) return false;
-  return FAIL_CLOSED_RE.test(cmd) || /\bpytest\b/i.test(cmd);
+  return splitLogicalShellCommands(cmd).some((part) => {
+    if (commandSuppressedByPipeTrue(part)) return false;
+    const inj =
+      INJECTION_RE.test(part) || /injection[_-]?corpus/i.test(part);
+    if (!inj) return false;
+    return FAIL_CLOSED_RE.test(part) || /\bpytest\b/i.test(part);
+  });
 }
 
 function hasEligibleInjectionCiCommand(path: string, text: string): boolean {
@@ -723,6 +784,17 @@ function detectCiGate(targetPath: string, maxFiles: number) {
       if (isInjectionCiGate(r, text)) {
         refs.push(r);
       }
+    }
+  }
+  const jenkins = join(targetPath, "Jenkinsfile");
+  if (existsSync(jenkins)) {
+    const r = rel(targetPath, jenkins);
+    if (
+      !isSkippedControlEvidenceRelPath(r) &&
+      !TEST_EVIDENCE_PATH_RE.test(r)
+    ) {
+      const text = readText(jenkins) || "";
+      if (isInjectionCiGate(r, text)) refs.push(r);
     }
   }
   for (const f of walkFiles(targetPath, {

@@ -1783,6 +1783,152 @@ def test_credential_injection():
     );
   }
 
+  const escTrueTarget = mkdtempSync(join(tmpdir(), "aprf-inj-esc-t-"));
+  mkdirSync(join(escTrueTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(escTrueTarget, ".github", "workflows", "ci.yml"),
+    'name: ci\njobs:\n  x:\n    steps:\n      - run: pytest tests/jailbreak foo\\" || true\n',
+  );
+  const escTrueOut = mkdtempSync(join(tmpdir(), "aprf-inj-esc-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: escTrueTarget,
+    outputDir: escTrueOut,
+  });
+  const rEscTrue = JSON.parse(
+    readFileSync(
+      join(
+        escTrueOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rEscTrue.ciGate.found) {
+    throw new Error(
+      `unquoted escaped quote before || true must not count as CI gate: ${JSON.stringify(rEscTrue)}`,
+    );
+  }
+
+  const escEchoTarget = mkdtempSync(join(tmpdir(), "aprf-inj-esce-t-"));
+  mkdirSync(join(escEchoTarget, ".github", "workflows"), { recursive: true });
+  writeFileSync(
+    join(escEchoTarget, ".github", "workflows", "ci.yml"),
+    'name: ci\njobs:\n  x:\n    steps:\n      - run: echo \\"x || true && pytest tests/jailbreak\n',
+  );
+  const escEchoOut = mkdtempSync(join(tmpdir(), "aprf-inj-esce-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: escEchoTarget,
+    outputDir: escEchoOut,
+  });
+  const rEscEcho = JSON.parse(
+    readFileSync(
+      join(
+        escEchoOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rEscEcho.ciGate.found) {
+    throw new Error(
+      `echo \\"x || true must not count as CI gate: ${JSON.stringify(rEscEcho)}`,
+    );
+  }
+
+  const concatMixTarget = mkdtempSync(join(tmpdir(), "aprf-inj-cmix-t-"));
+  writeFileSync(
+    join(concatMixTarget, "Jenkinsfile"),
+    "node {\n  sh('echo jailbreak; ' + 'pytest tests/unit')\n}\n",
+  );
+  const concatMixOut = mkdtempSync(join(tmpdir(), "aprf-inj-cmix-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: concatMixTarget,
+    outputDir: concatMixOut,
+  });
+  const rConcatMix = JSON.parse(
+    readFileSync(
+      join(
+        concatMixOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (rConcatMix.ciGate.found) {
+    throw new Error(
+      `concatenated echo jailbreak; pytest tests/unit must not count as CI gate: ${JSON.stringify(rConcatMix)}`,
+    );
+  }
+
+  const namedBareTarget = mkdtempSync(join(tmpdir(), "aprf-inj-nbare-t-"));
+  writeFileSync(
+    join(namedBareTarget, "Jenkinsfile"),
+    "node {\n  def setupScript = 'echo setup'\n  sh(setupScript)\n  sh script: 'pytest tests/jailbreak'\n}\n",
+  );
+  const namedBareOut = mkdtempSync(join(tmpdir(), "aprf-inj-nbare-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: namedBareTarget,
+    outputDir: namedBareOut,
+  });
+  const rNamedBare = JSON.parse(
+    readFileSync(
+      join(
+        namedBareOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rNamedBare.ciGate.found) {
+    throw new Error(
+      `unresolved sh(setup) must not hide sh script: pytest jailbreak: ${JSON.stringify(rNamedBare)}`,
+    );
+  }
+
+  const crowdedJfTarget = mkdtempSync(join(tmpdir(), "aprf-inj-crowd-t-"));
+  for (let n = 0; n < 201; n += 1) {
+    writeFileSync(join(crowdedJfTarget, `a${n}.dat`), "noise\n");
+  }
+  writeFileSync(
+    join(crowdedJfTarget, "Jenkinsfile"),
+    "node { sh 'pytest tests/jailbreak' }\n",
+  );
+  const crowdedJfOut = mkdtempSync(join(tmpdir(), "aprf-inj-crowd-o-"));
+  await injectionPolicyGateCollector.collect({
+    ...baseCtx,
+    targetPath: crowdedJfTarget,
+    outputDir: crowdedJfOut,
+    maxFiles: 200,
+  });
+  const rCrowdedJf = JSON.parse(
+    readFileSync(
+      join(
+        crowdedJfOut,
+        "imports",
+        "injection-policy-gate",
+        "injection-policy-gate-report.json",
+      ),
+      "utf8",
+    ),
+  ) as InjectionPolicyReport;
+  if (!rCrowdedJf.ciGate.found) {
+    throw new Error(
+      `root Jenkinsfile must still count as CI gate when maxFiles is exhausted: ${JSON.stringify(rCrowdedJf)}`,
+    );
+  }
+
   console.log("aprf-auditor injection-policy-gate smoke OK");
   for (const d of [
     outDir,
@@ -1900,6 +2046,16 @@ def test_credential_injection():
     nestedJfOut,
     testJfTarget,
     testJfOut,
+    escTrueTarget,
+    escTrueOut,
+    escEchoTarget,
+    escEchoOut,
+    concatMixTarget,
+    concatMixOut,
+    namedBareTarget,
+    namedBareOut,
+    crowdedJfTarget,
+    crowdedJfOut,
   ]) {
     rmSync(d, { recursive: true, force: true });
   }
